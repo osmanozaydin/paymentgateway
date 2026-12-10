@@ -23,14 +23,72 @@ adresindedir; bu depo aynı kodun tamamıdır.
 | **Mutabakat** | Sonucu belirsiz işlemler arka planda bankada sorgulanıp kapatılır. HMAC imzalı webhook'lar, yeniden deneme. |
 | **Panel** | Üye işyeri paneli ve yönetim paneli; ekip, roller, TOTP ile iki adımlı doğrulama, denetim kaydı. |
 
-### Sağlayıcılar
+### Entegre kurumlar
 
-**Bankalar:** Akbank, Anadolubank, DenizBank, Enpara, Garanti BBVA, Halkbank, ING, İş Bankası, QNB, Şekerbank, TEB, Vakıfbank,
-Yapı Kredi, Ziraat Bankası ve NestPay / PayFlex altyapısını kullanan diğer bankalar.
-**Katılım bankaları:** Albaraka Türk, Kuveyt Türk, Türkiye Finans, Vakıf Katılım, Ziraat Katılım.
-**Ödeme kuruluşları:** iyzico, Moka United, Param, Paratika, PayTR, Paynet, Tosla.
+Toplam **41 sağlayıcı** entegredir. Tablolardaki işlemler: tek çekim/taksitli satış, 3D Secure, ön provizyon ve kapama, iptal, iade, işlem sorgulama; bazı bankalarda puanla ödeme ve sigorta tahsilatı.
 
-Her sağlayıcının desteklediği işlemler [sağlayıcı matrisinde](https://paymentgateway.com.tr/docs/providers) listelenir.
+#### Bankalar (23)
+
+| Kurum | Kod | Taksit | İşlemler |
+|---|---|---|---|
+| Akbank | `akbank` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Akbank (NestPay) | `akbank-nestpay` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Anadolubank | `anadolubank` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| DenizBank | `denizbank` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Diğer NestPay Bankası | `nestpay-custom` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Diğer PayFlex Bankası | `payflex-custom` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Enpara | `enpara` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Garanti BBVA | `garanti` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu, Puan |
+| Halkbank | `halkbank` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu, Puan |
+| ING | `ing` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| QNB (Finansbank) | `qnb` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu, Puan |
+| QNB (NestPay) | `qnb-nestpay` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| TEB | `teb` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu, Puan |
+| Türkiye Finans | `turkiyefinans` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu, Puan |
+| Vakıfbank | `vakifbank` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu, Puan |
+| Vakıfbank (Ortak Ödeme) | `vakifbank-ortak` | 1–12 | 3D, İptal, İade, Sorgu |
+| Vakıfbank (Sigorta: ilk 8 / son 4) | `vakifbank-sigorta` | 1–12 | İptal, İade, Sorgu, Sigorta |
+| Yapı Kredi | `yapikredi` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Ziraat Bankası | `ziraat` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu, Puan |
+| Ziraat Bankası (PayFlex) | `ziraat-payflex` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Ziraat Katılım | `ziraatkatilim` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| İş Bankası | `isbank` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu, Puan |
+| Şekerbank | `sekerbank` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu, Puan |
+
+#### Katılım bankaları (3)
+
+| Kurum | Kod | Taksit | İşlemler |
+|---|---|---|---|
+| Albaraka Türk | `albaraka` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Kuveyt Türk | `kuveytturk` | 1–12 | Satış, 3D, İptal, İade, Sorgu |
+| Vakıf Katılım | `vakifkatilim` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+
+#### Ödeme kuruluşları (13)
+
+| Kurum | Kod | Taksit | İşlemler |
+|---|---|---|---|
+| HalkÖde | `halkode` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Lidio | `lidio` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Moka United | `moka` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Param | `param` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Paratika | `paratika` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| PayTR | `paytr` | 1–12 | Satış, 3D, İptal, İade, Sorgu |
+| Paynet | `paynet` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Tami | `tami` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Tosla | `tosla` | 1–12 | Satış, 3D, Kapama, İptal, İade, Sorgu |
+| VakıfPayS | `vakifpays` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| ZiraatPay | `ziraatpay` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| iyzico | `iyzico` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Ödeal | `odeal` | 1–12 | Satış, 3D, İptal, İade, Sorgu |
+
+#### Uluslararası (2)
+
+| Kurum | Kod | Taksit | İşlemler |
+|---|---|---|---|
+| Adyen | `adyen` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade |
+| Stripe | `stripe` | Tek çekim | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+
+Güncel liste ve ayrıntılı işlem desteği [sağlayıcı matrisinde](https://paymentgateway.com.tr/docs/providers) listelenir.
 
 ## Hızlı kurulum
 
