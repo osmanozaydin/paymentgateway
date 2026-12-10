@@ -101,6 +101,10 @@ type Eligibility struct {
 // Eligible hesabın bu ödeme için kullanılabilir olup olmadığını ve nedenini döndürür.
 func (rt *Runtime) Eligible(e Eligibility) (bool, string) {
 	a := rt.Account
+	// Sigorta (ilk 8 / son 4) tahsilatında 3D Secure yoktur; hesabın 3D politikası bu yönteme uygulanmaz.
+	if e.Capability == vpos.CapInsuranceSale {
+		e.IgnoreSecure = true
+	}
 	switch {
 	case a.Status != "active":
 		return false, "hesap pasif"

@@ -73,7 +73,14 @@ func note(env *vpos.Env, op, order string) string {
 }
 
 func (fakeProvider) Sale(_ context.Context, env *vpos.Env, req *vpos.PaymentRequest) *vpos.TxResult {
-	b := note(env, "sale", req.OrderID)
+	op := "sale"
+	if req.PartialCard != nil {
+		if req.Card.Number != "" {
+			return vpos.Failure(vpos.ErrConfig, "sigortada tam kart gönderilmemeli", "CFG", vpos.TxResult{})
+		}
+		op = "insurance:" + req.PartialCard.First8 + ":" + req.PartialCard.Last4 + ":" + req.PartialCard.IdentityNo
+	}
+	b := note(env, op, req.OrderID)
 	fakeMu.Lock()
 	fakeSeen[req.OrderID] = b
 	fakeMu.Unlock()

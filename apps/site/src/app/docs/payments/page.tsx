@@ -29,6 +29,7 @@ export default function Page() {
           [<code key="9">customer</code>, "object", <><code>email</code>, <code>name</code>, <code>phone</code>, <code>ip</code>. Müşteri IP&apos;sini iletmeniz önerilir (bazı bankalar zorunlu tutar); verilmezse istek yapan IP kullanılır.</>],
           [<code key="10">returnUrl</code>, "string", "3D sonrası müşterinin döneceği https adresi (test modunda http de olur)."],
           [<code key="11">points</code>, "object", <><code>{"{ amount }"}</code>: kuruş karşılığı puan kullanımı. Yalnızca puan satışı destekleyen sağlayıcılarda. Vakıfbank ve QNB'de puanla ödeme 3D'siz yapılır (<code>secure: false</code>) ve tutarın tamamı puanla ödenir (<code>points.amount = amount</code>, tek çekim, TL).</>],
+          [<code key="14">insurance</code>, "object", <><code>{"{ cardFirst8, cardLast4, identityNumber }"}</code>: sigorta sektörü tahsilatı. <code>card</code> yerine gönderilir; kartın yalnızca ilk 8 ve son 4 hanesi ile kart sahibinin TCKN/YKN (11) ya da VKN (10) numarası kullanılır. 3D'siz, yalnızca TL ve satış. Şu an Vakıfbank (Sigorta) hesabıyla çalışır; bankadan bu yetkinin tanımlanması gerekir.</>],
           [<code key="12">metadata</code>, "object", "Ödemeye iliştirilen serbest JSON; webhook ve yanıtlarda geri döner."],
           [<code key="13">accountId</code>, "string", "Verilirse yönlendirme atlanır ve doğrudan bu POS hesabı kullanılır."],
         ]}

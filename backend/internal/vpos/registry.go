@@ -108,6 +108,7 @@ func ImplementedCapabilities(p Provider) map[Capability]bool {
 	// puan satış/iade: ilgili temel arayüzün alt yeteneği
 	caps[CapPointsSale] = seller || tds
 	caps[CapPointsRefund] = refund
+	caps[CapInsuranceSale] = seller
 	return caps
 }
 

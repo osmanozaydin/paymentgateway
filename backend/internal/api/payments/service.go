@@ -140,6 +140,8 @@ type CreateInput struct {
 	SaveCard    bool   `json:"saveCard"`    // ödeme onaylanırsa kartı customerRef için kaydet
 	CustomerRef string `json:"customerRef"` // üye işyerinin müşteri kimliği (saveCard için zorunlu)
 	Recurring   bool   `json:"recurring"`   // üye işyeri başlatımlı tekrarlayan tahsilat: kayıtlı kart, 3D'siz
+	// Insurance: sigorta sektörü tahsilatı — card yerine kartın ilk 8 / son 4 hanesi ve kart sahibinin kimlik numarası (3D'siz, TL).
+	Insurance *InsuranceInput `json:"insurance"`
 
 	storedCard bool // kart kasadan geldi (CVV zorunlu değil)
 }
@@ -184,6 +186,45 @@ func (s *Service) View(p *Payment, na *NextAction) View {
 
 var validCurrencies = map[string]bool{"TRY": true, "USD": true, "EUR": true, "GBP": true}
 
+// InsuranceInput sigorta sektörü (ilk 8 / son 4 + TCKN/VKN/YKN) tahsilat bilgisidir.
+type InsuranceInput struct {
+	CardFirst8     string `json:"cardFirst8"`
+	CardLast4      string `json:"cardLast4"`
+	IdentityNumber string `json:"identityNumber"` // TCKN / YKN (11) ya da VKN (10)
+}
+
+// pan BIN çözümlemesi ve risk için kullanılacak kart numarası (sigortada yalnızca ilk 8 hane).
+func (in *CreateInput) pan() string {
+	if in.Insurance != nil {
+		return in.Insurance.CardFirst8
+	}
+	return in.Card.Number
+}
+
+func (in *CreateInput) last4() string {
+	if in.Insurance != nil {
+		return in.Insurance.CardLast4
+	}
+	return last4(in.Card.Number)
+}
+
+func digitsN(s string, n ...int) bool {
+	if s == "" {
+		return false
+	}
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	for _, l := range n {
+		if len(s) == l {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) validateCreate(act Actor, in *CreateInput) error {
 	v := httpx.NewValidation()
 	if in.Currency == "" {
@@ -200,6 +241,21 @@ func (s *Service) validateCreate(act Actor, in *CreateInput) error {
 	v.Check(in.Amount > 0 && in.Amount <= 1_000_000_000_00, "amount", "kuruş cinsinden pozitif tamsayı olmalı (100,25 TL = 10025)")
 	v.Check(validCurrencies[in.Currency], "currency", "TRY, USD, EUR veya GBP olmalı")
 	v.Check(in.Installment >= 1 && in.Installment <= 12, "installment", "1-12 arasında olmalı")
+	if in.Insurance != nil {
+		ins := in.Insurance
+		ins.CardFirst8, ins.CardLast4, ins.IdentityNumber = vpos.DigitsOnly(ins.CardFirst8), vpos.DigitsOnly(ins.CardLast4), vpos.DigitsOnly(ins.IdentityNumber)
+		v.Check(digitsN(ins.CardFirst8, 8), "insurance.cardFirst8", "kartın ilk 8 hanesi olmalı")
+		v.Check(digitsN(ins.CardLast4, 4), "insurance.cardLast4", "kartın son 4 hanesi olmalı")
+		v.Check(digitsN(ins.IdentityNumber, 10, 11), "insurance.identityNumber", "TCKN/YKN 11, VKN 10 haneli olmalı")
+		v.Check(in.Card.Number == "" && in.CardID == "", "card", "insurance ile birlikte kart bilgisi gönderilmez")
+		v.Check(in.Kind == "sale", "kind", "sigorta tahsilatı yalnızca satıştır")
+		v.Check(in.Currency == "TRY", "currency", "sigorta tahsilatı yalnızca TRY")
+		v.Check(in.Points == nil && !in.SaveCard && !in.Recurring, "insurance", "puan, kart kaydı ve tekrarlayan tahsilatla birlikte kullanılamaz")
+		v.Check(len(in.MerchantOrderID) <= 64, "merchantOrderId", "en fazla 64 karakter")
+		v.Check(len(in.Description) <= 255, "description", "en fazla 255 karakter")
+		v.Check(in.Installment >= 1 && in.Installment <= 12, "installment", "1-12 arasında olmalı")
+		return v.Err()
+	}
 	num := vpos.DigitsOnly(in.Card.Number)
 	v.Check(vpos.Luhn(num), "card.number", "geçersiz kart numarası")
 	mm, yy := in.Card.ExpMonth, in.Card.ExpYear
@@ -270,6 +326,10 @@ func (s *Service) Create(ctx context.Context, act Actor, in CreateInput) (*Resul
 		in.Card = CardInput{Number: pan, ExpMonth: c.ExpMonth, ExpYear: c.ExpYear, CVV: in.Card.CVV, Holder: firstNonEmpty(in.Card.Holder, c.Holder)}
 		in.storedCard = true
 	}
+	if in.Insurance != nil {
+		off := false // sigorta tahsilatı 3D'siz yapılır (kart numarasının tamamı yoktur)
+		in.Secure = &off
+	}
 	if in.Recurring {
 		if stored == nil {
 			return nil, httpx.Unprocessable(map[string]string{"recurring": "tekrarlayan tahsilat kayıtlı kart (cardId) gerektirir"})
@@ -298,7 +358,7 @@ func (s *Service) Create(ctx context.Context, act Actor, in CreateInput) (*Resul
 		}
 	}
 
-	info := s.bins.Resolve(in.Card.Number)
+	info := s.bins.Resolve(in.pan())
 	if info.Type == "" {
 		info.Type = "credit" // BIN bilinmiyorsa en yaygın varsayım
 	}
@@ -311,18 +371,18 @@ func (s *Service) Create(ctx context.Context, act Actor, in CreateInput) (*Resul
 	// Risk kuralları yönlendirmeden önce: engelle ya da 3D Secure'u zorunlu kıl.
 	var riskDec risk.Decision
 	if s.risk != nil {
-		bin := in.Card.Number
+		bin := in.pan()
 		if len(bin) > 8 {
 			bin = bin[:8]
 		}
-		d, err := s.risk.Check(ctx, act.MerchantID, risk.Input{Mode: act.Mode, BIN: bin, KeyBIN: info.BIN, Last4: last4(in.Card.Number), Brand: info.Brand, CardType: info.Type,
+		d, err := s.risk.Check(ctx, act.MerchantID, risk.Input{Mode: act.Mode, BIN: bin, KeyBIN: info.BIN, Last4: in.last4(), Brand: info.Brand, CardType: info.Type,
 			Origin: info.Origin, Currency: in.Currency, Amount: in.Amount, IP: custIP, Email: in.Customer.Email})
 		if err != nil {
 			s.log.Warn("risk kuralları okunamadı; ödeme kuralsız devam ediyor", "merchant", act.MerchantID, "err", err)
 		}
 		riskDec = d
 		// Kart sahibinin bulunmadığı tekrarlayan tahsilatta 3D yapılamaz; 3D zorunluluğu bu ödemeyi engeller.
-		if d.Action == risk.ActionRequire3DS && in.Recurring {
+		if d.Action == risk.ActionRequire3DS && (in.Recurring || in.Insurance != nil) {
 			riskDec.Action = risk.ActionBlock
 		} else if d.Action == risk.ActionRequire3DS {
 			secure = true
@@ -331,6 +391,8 @@ func (s *Service) Create(ctx context.Context, act Actor, in CreateInput) (*Resul
 
 	cap := vpos.CapSale
 	switch {
+	case in.Insurance != nil:
+		cap = vpos.CapInsuranceSale
 	case in.Points != nil:
 		cap = vpos.CapPointsSale
 	case in.Kind == "preauth" && secure:
@@ -344,7 +406,7 @@ func (s *Service) Create(ctx context.Context, act Actor, in CreateInput) (*Resul
 	p := &Payment{
 		ID: idgen.New("pay"), MerchantID: act.MerchantID, Mode: act.Mode, MerchantOrderID: in.MerchantOrderID, Kind: in.Kind, Status: StatusPending,
 		Amount: in.Amount, Currency: in.Currency, Installment: in.Installment, Secure: secure,
-		CardBIN: info.BIN, CardLast4: last4(in.Card.Number), CardBrand: info.Brand, CardType: info.Type, CardFamily: info.Family, CardIssuer: info.IssuerKey, CardOrigin: info.Origin,
+		CardBIN: info.BIN, CardLast4: in.last4(), CardBrand: info.Brand, CardType: info.Type, CardFamily: info.Family, CardIssuer: info.IssuerKey, CardOrigin: info.Origin,
 		Customer: map[string]any{"email": in.Customer.Email, "name": in.Customer.Name, "phone": in.Customer.Phone, "ip": custIP},
 		Metadata: in.Metadata, ReturnURL: in.ReturnURL, Description: in.Description, State: map[string]any{}, ProviderRefs: map[string]string{},
 	}
@@ -499,6 +561,9 @@ func (s *Service) tryCandidate(ctx context.Context, p *Payment, cand routing.Can
 	}
 	if in.Points != nil {
 		req.Points = &vpos.PointsUse{Amount: in.Points.Amount}
+	}
+	if in.Insurance != nil {
+		req.PartialCard = &vpos.PartialCard{First8: in.Insurance.CardFirst8, Last4: in.Insurance.CardLast4, IdentityNo: in.Insurance.IdentityNumber}
 	}
 	env := s.env(rt)
 	cctx, cancel := context.WithTimeout(ctx, providerTimeout)

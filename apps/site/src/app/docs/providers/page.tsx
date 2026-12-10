@@ -18,6 +18,7 @@ const cols: { cap: Capability; label: string }[] = [
   { cap: "pointsSale", label: "Puan satış" },
   { cap: "pointsRefund", label: "Puan iade" },
   { cap: "pointsInquiry", label: "Puan sorgu" },
+  { cap: "insuranceSale", label: "Sigorta" },
 ];
 
 export default async function Page() {

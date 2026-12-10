@@ -43,10 +43,12 @@ const (
 	CapPointsSale    Capability = "pointsSale"    // Puan satış
 	CapPointsRefund  Capability = "pointsRefund"  // Puan iade
 	CapPointsInquiry Capability = "pointsInquiry" // Puan sorgulama
+	// CapInsuranceSale: kartın yalnızca ilk 8 / son 4 hanesi ve kart sahibinin TCKN/VKN/YKN'si ile tahsilat (sigorta sektörü).
+	CapInsuranceSale Capability = "insuranceSale"
 )
 
 var AllCapabilities = []Capability{
-	CapSale, CapSale3D, CapPreauth, CapPreauth3D, CapPostauth, CapCancel, CapRefund, CapSearch, CapPointsSale, CapPointsRefund, CapPointsInquiry,
+	CapSale, CapSale3D, CapPreauth, CapPreauth3D, CapPostauth, CapCancel, CapRefund, CapSearch, CapPointsSale, CapPointsRefund, CapPointsInquiry, CapInsuranceSale,
 }
 
 type ProviderGroup string
@@ -161,6 +163,14 @@ type PaymentRequest struct {
 	Description string
 	Points      *PointsUse
 	CardInfo    CardInfo
+	// PartialCard doluysa Card boştur: tahsilat kartın ilk 8 / son 4 hanesi ve kimlik numarasıyla yapılır (CapInsuranceSale).
+	PartialCard *PartialCard
+}
+
+// PartialCard sigorta sektörü tahsilatında kullanılan kısmi kart ve kimlik bilgisidir.
+type PartialCard struct {
+	First8, Last4 string
+	IdentityNo    string // TCKN (11), YKN (11) ya da VKN (10)
 }
 
 func (r *PaymentRequest) IsPreauth() bool { return r.Kind == "preauth" }

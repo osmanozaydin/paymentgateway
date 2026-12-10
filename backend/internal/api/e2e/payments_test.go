@@ -440,3 +440,35 @@ func TestAbandonedThreeDSDropsSealedCard(t *testing.T) {
 		t.Fatalf("terk edilen ödemede mühürlü kart silinmeli: %s", s)
 	}
 }
+// Sigorta (ilk 8 / son 4 + kimlik): kart verisi yok, 3D'siz; hesap 3D zorunlu olsa da bu yönteme uygulanmaz.
+func TestInsuranceSale(t *testing.T) {
+	h := setup(t)
+	h.addAccount("POS", "approve", 10)
+	body := map[string]any{"amount": 8000, "currency": "TRY", "installment": 1, "merchantOrderId": "POL-1",
+		"insurance": map[string]any{"cardFirst8": "4938 4101", "cardLast4": "5591", "identityNumber": "74924239426"}}
+	code, p := h.do("POST", "/v1/payments", body)
+	if code != 201 || str(p, "status") != "captured" || str(p, "card", "last4") != "5591" || str(p, "secure") != "false" {
+		t.Fatalf("sigorta tahsilatı bekleniyordu: %d %v", code, p)
+	}
+	found := false
+	for _, c := range fakeCalls() {
+		if strings.Contains(c, ":insurance:49384101:5591:74924239426:") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("sağlayıcıya kısmi kart iletilmedi: %v", fakeCalls())
+	}
+	bad := map[string]any{"amount": 8000, "currency": "USD", "card": card(),
+		"insurance": map[string]any{"cardFirst8": "4938410", "cardLast4": "5591", "identityNumber": "123"}}
+	code, e := h.do("POST", "/v1/payments", bad)
+	if code != 422 {
+		t.Fatalf("422 bekleniyordu: %d %v", code, e)
+	}
+	details := e["error"].(map[string]any)["details"].(map[string]any)
+	for _, f := range []string{"insurance.cardFirst8", "insurance.identityNumber", "card", "currency"} {
+		if _, ok := details[f]; !ok {
+			t.Errorf("%s için doğrulama hatası bekleniyordu: %v", f, details)
+		}
+	}
+}

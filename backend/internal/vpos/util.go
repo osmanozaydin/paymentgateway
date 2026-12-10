@@ -363,7 +363,7 @@ func LooksLikeAuthError(texts ...string) bool {
 
 // ---------- Redaction ----------
 
-var sensitiveKey = regexp.MustCompile(`(?i)pass|pwd|secret|key|cvv|cvc|cv2|^pan$|cardnumber|card_number|cardno|^number$|expir|token|hash|store|signature|authorization`)
+var sensitiveKey = regexp.MustCompile(`(?i)pass|pwd|secret|key|cvv|cvc|cv2|^pan$|cardnumber|card_number|cardno|^number$|expir|token|hash|store|signature|authorization|inquiryvalue|identityno`)
 
 // Redact ham yanıtlardaki hassas alanları maskeler.
 func Redact(m map[string]any) map[string]any {
