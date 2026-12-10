@@ -34,13 +34,14 @@ func (a *Adapter) Definition() vpos.Definition {
 			{Key: "searchUrl", Label: "Özel Sorgu URL (opsiyonel)"},
 		},
 		Capabilities: []vpos.Capability{vpos.CapSale, vpos.CapSale3D, vpos.CapPreauth, vpos.CapPreauth3D, vpos.CapPostauth, vpos.CapCancel, vpos.CapRefund,
-			vpos.CapSearch, vpos.CapPointsInquiry},
+			vpos.CapSearch, vpos.CapPointsSale, vpos.CapPointsInquiry},
 		Notes: []string{
 			"VakıfBank, API isteklerini yalnızca tanımlı sunucu IP'lerinden kabul eder (hata 6011): {egressIP} adresini şubenizden tanımlatın.",
 			"3D provizyonu '3DS Metodlu' yapılır: kart bilgisi doğrulamadan sonra yeniden gönderilmez; banka MpiTransactionId ile eşleştirir.",
 			"İptal yalnızca aynı gün yapılabilir; iade aynı gün ve sonrasında, kısmi olarak da yapılabilir.",
 			"3D'siz (non-secure) işlem yetkisi bankanın güvenlik birimi onayıyla tanımlanır.",
 			"Yurt dışı kart ve yabancı para (USD, EUR, GBP) yetkileri şube üzerinden açılır.",
+			"Puan harcaması (PointSale) tutarın tamamı puanla, TL ve tek çekim olarak, 3D'siz yapılır; kısmi puan + kart bölüşümü desteklenmez.",
 		},
 		DocsURL:      "https://www.vakifbank.com.tr/tr/ticari/kobilere-ozel/pos-uye-is-yeri-hizmetleri/pos-destek/sanal-pos-kilavuzlari",
 		ThreeDModels: []string{"3d"}, MaxInstallment: 12, Currencies: []vpos.Currency{vpos.TRY, vpos.USD, vpos.EUR, vpos.GBP}, Color: "#f6a800",
@@ -182,8 +183,10 @@ func mapResp(m map[string]any, installment int, fallbackTxID string) *vpos.TxRes
 
 func validate(req *vpos.PaymentRequest) error {
 	switch {
-	case req.Points != nil:
-		return &vpos.ConfigError{Msg: "Puanlı satış bu entegrasyonda desteklenmez"}
+	case req.Points != nil && req.Points.Amount != req.Amount:
+		return &vpos.ConfigError{Msg: "VakıfBank puan harcamasında tutarın tamamı puanla ödenmelidir (points.amount = amount)"}
+	case req.Points != nil && (req.Currency != vpos.TRY || req.Installment > 1 || req.IsPreauth()):
+		return &vpos.ConfigError{Msg: "VakıfBank puan harcaması yalnızca TL, tek çekim satış olarak yapılır"}
 	case currencyCode[req.Currency] == "":
 		return &vpos.ConfigError{Msg: "Desteklenmeyen para birimi: " + string(req.Currency)}
 	case req.Installment < 1 || req.Installment > 12:
@@ -201,6 +204,9 @@ func (a *Adapter) Sale(ctx context.Context, env *vpos.Env, req *vpos.PaymentRequ
 	if err != nil {
 		return vpos.FromError(err)
 	}
+	if req.Points != nil {
+		return a.pointSale(ctx, env, ac, req)
+	}
 	f := append(ac.head(),
 		vpos.F("TransactionType", txType(req.IsPreauth())), vpos.F("TransactionId", req.OrderID), vpos.F("OrderId", req.OrderID),
 		vpos.F("CurrencyAmount", vpos.Decimal(req.Amount)), vpos.F("CurrencyCode", currencyCode[req.Currency]),
@@ -217,6 +223,9 @@ func (a *Adapter) Sale(ctx context.Context, env *vpos.Env, req *vpos.PaymentRequ
 }
 
 func (a *Adapter) Begin3DS(ctx context.Context, env *vpos.Env, req *vpos.ThreeDSRequest) (*vpos.ThreeDSBegin, *vpos.TxResult) {
+	if req.Points != nil {
+		return nil, vpos.FromError(&vpos.ConfigError{Msg: "VakıfBank puan harcaması 3D'siz yapılır (secure: false)"})
+	}
 	if err := validate(&req.PaymentRequest); err != nil {
 		return nil, vpos.FromError(err)
 	}
@@ -445,6 +454,28 @@ func searchItems(v any) []map[string]any {
 		}
 	}
 	return out
+}
+
+// pointSale tutarın tamamını kart puanıyla tahsil eder (Rehber §9.2, TransactionType=PointSale).
+// PointCode, puanın para birimi kodudur (TL = 949). İptal/iade normal işlemler gibi TransactionId ile yapılır.
+func (a *Adapter) pointSale(ctx context.Context, env *vpos.Env, ac *acct, req *vpos.PaymentRequest) *vpos.TxResult {
+	f := append(ac.head(),
+		vpos.F("TransactionType", "PointSale"), vpos.F("TransactionId", req.OrderID),
+		vpos.F("PointAmount", vpos.Decimal(req.Points.Amount)), vpos.F("PointCode", currencyCode[vpos.TRY]),
+		vpos.F("Pan", req.Card.Number), vpos.F("Expiry", year4(req.Card.ExpYear)+req.Card.MM()),
+		vpos.F("ClientIp", ip(req.Customer.IP)), vpos.F("TransactionDeviceSource", "0"))
+	m, err := post(ctx, env, endpointsOf(env).vpos, vpos.XML("VposRequest", f, ""))
+	if err != nil {
+		return vpos.FromError(err)
+	}
+	res := mapResp(m, 1, req.OrderID)
+	if res.Approved() {
+		res.PointsUsed = vpos.ParseMinor(nz(vpos.Get(m, "PointAmount"), vpos.Decimal(req.Points.Amount)))
+		if t := vpos.Get(m, "TotalPoint"); t != "" {
+			res.Points = []vpos.PointBalance{{Name: "Kalan puan", Value: t, AmountMinor: vpos.ParseMinor(t)}}
+		}
+	}
+	return res
 }
 
 // PointsInquiry kartın puan bakiyesini sorgular (TransactionType=PointSearch).

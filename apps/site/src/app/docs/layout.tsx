@@ -12,10 +12,10 @@ export default function DocsLayout({ children }: { children: React.ReactNode }) 
       <aside className="lg:sticky lg:top-24 lg:self-start lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
         <DocsNav />
       </aside>
-      <article className="doc min-w-0 max-w-[820px]">
-        {children}
+      <div className="doc min-w-0 max-w-[820px]">
+        <article>{children}</article>
         <DocsPager />
-      </article>
+      </div>
     </div>
   );
 }

@@ -106,13 +106,13 @@ func TestThreeDSFlowWithoutResendingCard(t *testing.T) {
 	}
 	// Rehber §5.3 kontrolleri: herhangi biri tutmazsa banka çağrılmaz.
 	bad := map[string]map[string]string{
-		"status":  {"Status": "N"},
+		"status":   {"Status": "N"},
 		"mdstatus": {"MdStatus": "4"},
-		"eci":     {"Eci": "06"},
-		"cavv":    {"Cavv": ""},
-		"vid":     {"VerifyEnrollmentRequestId": "BASKA"},
-		"amount":  {"PurchAmount": "5.00"},
-		"hash":    {"Hash": "sahte"},
+		"eci":      {"Eci": "06"},
+		"cavv":     {"Cavv": ""},
+		"vid":      {"VerifyEnrollmentRequestId": "BASKA"},
+		"amount":   {"PurchAmount": "5.00"},
+		"hash":     {"Hash": "sahte"},
 	}
 	for name, patch := range bad {
 		c := map[string]string{}
@@ -186,5 +186,45 @@ func TestPointsInquiry(t *testing.T) {
 	r := (&Adapter{}).PointsInquiry(context.Background(), env(f), &vpos.PointsInquiryRequest{Card: card})
 	if !r.OK || r.TotalAmount != 4993105 || !strings.Contains(f.body[0], "<TransactionType>PointSearch</TransactionType>") {
 		t.Fatalf("puan sorgusu hatalı: %+v", r)
+	}
+}
+
+// Rehber §9.2: puan harcaması ayrı bir PointSale işlemidir; tutarın tamamı puanla ödenir.
+func TestPointSale(t *testing.T) {
+	ok := `<?xml version="1.0" encoding="UTF-8"?><VposResponse><TransactionType>PointSale</TransactionType><AuthCode>418402</AuthCode><ResultDetail>İŞLEM BAŞARILI</ResultDetail>
+		<TLAmount>1.10</TLAmount><TransactionId>PGP1</TransactionId><Rrn>620240935822</Rrn><PointAmount>1.10</PointAmount><TotalPoint>49964.85</TotalPoint><ResultCode>0000</ResultCode></VposResponse>`
+	f := &fake{resp: []string{ok}}
+	req := &vpos.PaymentRequest{OrderID: "PGP1", Amount: 110, Currency: vpos.TRY, Installment: 1, Kind: "sale", Card: card, Customer: vpos.Customer{IP: "85.1.1.1"}, Points: &vpos.PointsUse{Amount: 110}}
+	res := (&Adapter{}).Sale(context.Background(), env(f), req)
+	if !res.Approved() || res.PointsUsed != 110 || res.ProviderTxID != "PGP1" {
+		t.Fatalf("sonuç: %+v", res)
+	}
+	b := f.body[0]
+	for _, want := range []string{"<TransactionType>PointSale</TransactionType>", "<PointAmount>1.10</PointAmount>", "<PointCode>949</PointCode>", "<Pan>5521010140829928</Pan>", "<Expiry>202912</Expiry>"} {
+		if !strings.Contains(b, want) {
+			t.Fatalf("istekte %s yok: %s", want, b)
+		}
+	}
+	if strings.Contains(b, "Cvv") || strings.Contains(b, "CurrencyAmount") {
+		t.Fatalf("puan isteğinde kart tutarı/CVV olmamalı: %s", b)
+	}
+
+	// Kısmi puan, taksit ve 3D reddedilir; bankaya istek gitmez.
+	f2 := &fake{}
+	part := *req
+	part.Points = &vpos.PointsUse{Amount: 50}
+	if r := (&Adapter{}).Sale(context.Background(), env(f2), &part); r.ErrorKind != vpos.ErrConfig {
+		t.Fatalf("kısmi puan reddedilmeli: %+v", r)
+	}
+	inst := *req
+	inst.Installment = 3
+	if r := (&Adapter{}).Sale(context.Background(), env(f2), &inst); r.ErrorKind != vpos.ErrConfig {
+		t.Fatalf("taksitli puan reddedilmeli: %+v", r)
+	}
+	if _, r := (&Adapter{}).Begin3DS(context.Background(), env(f2), &vpos.ThreeDSRequest{PaymentRequest: *req}); r == nil || r.ErrorKind != vpos.ErrConfig {
+		t.Fatalf("3D puan reddedilmeli: %+v", r)
+	}
+	if len(f2.body) != 0 {
+		t.Fatalf("bankaya istek gitmemeli: %v", f2.body)
 	}
 }

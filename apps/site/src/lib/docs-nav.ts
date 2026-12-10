@@ -11,6 +11,7 @@ export const docPages: DocPage[] = [
   { href: "/docs/webhooks", title: "Webhook'lar", desc: "Olaylar, imza doğrulama, yeniden deneme", group: "Entegrasyon" },
   { href: "/docs/errors", title: "Hatalar ve durumlar", desc: "Hata zarfı, durum makinesi, hata türleri", group: "Entegrasyon" },
   { href: "/docs/js-sdk", title: "JS SDK ve kart formu", desc: "Kendi sayfanıza gömülü ödeme formu", group: "Entegrasyon" },
+  { href: "/docs/mcp", title: "Yapay zekâ asistanları (MCP)", desc: "Claude, Cursor, VS Code ile dokümana bağlanın", group: "Entegrasyon" },
   { href: "/docs/eklentiler", title: "E-ticaret eklentileri", desc: "WooCommerce eklentisi (indir)", group: "Entegrasyon" },
   { href: "/docs/routing", title: "Yönlendirme ve komisyon", desc: "Kuralları, failover'ı ve tabloları anlayın", group: "Platform" },
   { href: "/docs/risk", title: "Risk kuralları", desc: "Engelleme, hız sınırı, 3D zorunluluğu", group: "Platform" },

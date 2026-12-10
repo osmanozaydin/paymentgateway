@@ -15,18 +15,20 @@ type Bank struct {
 	Live, Test                   Endpoints
 	// SkipHashCheck: banka 3D dönüş imzasını doğrulanamaz biçimde üretiyorsa (referans kütüphanede Ziraat Katılım) kapatılır.
 	SkipHashCheck bool
-	Notes         []string
+	// ParaPuan: QNB'nin ParaPuanInquiry / ParaPuanAuth işlemleri (API dokümanı §5.11–5.15) bu bankada açıktır.
+	ParaPuan bool
+	Notes    []string
 }
 
 type Endpoints struct{ API, Gate string }
 
 var banks = []Bank{
-	{Code: "qnb", Name: "QNB (Finansbank)", IssuerKey: "qnb", Color: "#7a1f8a",
+	{Code: "qnb", Name: "QNB (Finansbank)", IssuerKey: "qnb", Color: "#7a1f8a", ParaPuan: true,
 		Live: Endpoints{"https://vpos.qnb.com.tr/Gateway/XMLGate.aspx", "https://vpos.qnb.com.tr/Gateway/Default.aspx"},
 		Test: Endpoints{"https://vpostest.qnb.com.tr/Gateway/XMLGate.aspx", "https://vpostest.qnb.com.tr/Gateway/Default.aspx"}},
 	{Code: "enpara", Name: "Enpara", IssuerKey: "qnb", Color: "#7b2ff7",
-		Live: Endpoints{"https://vpos.qnb.com.tr/Gateway/XMLGate.aspx", "https://vpos.qnb.com.tr/Gateway/Default.aspx"},
-		Test: Endpoints{"https://vpostest.qnb.com.tr/Gateway/XMLGate.aspx", "https://vpostest.qnb.com.tr/Gateway/Default.aspx"},
+		Live:  Endpoints{"https://vpos.qnb.com.tr/Gateway/XMLGate.aspx", "https://vpos.qnb.com.tr/Gateway/Default.aspx"},
+		Test:  Endpoints{"https://vpostest.qnb.com.tr/Gateway/XMLGate.aspx", "https://vpostest.qnb.com.tr/Gateway/Default.aspx"},
 		Notes: []string{"Enpara sanal POS'u QNB PayFor altyapısını kullanır; adresler bankanızın verdiğiyle farklıysa 'Özel URL' alanlarını doldurun."}},
 	{Code: "ziraatkatilim", Name: "Ziraat Katılım", IssuerKey: "ziraatkatilim", Color: "#0a7a3d", SkipHashCheck: true,
 		Live:  Endpoints{"https://vpos.ziraatkatilim.com.tr/Mpi/XMLGate.aspx", "https://vpos.ziraatkatilim.com.tr/Mpi/Default.aspx"},
@@ -43,6 +45,12 @@ func init() {
 }
 
 func (a *Adapter) Definition() vpos.Definition {
+	caps := []vpos.Capability{vpos.CapSale, vpos.CapSale3D, vpos.CapPreauth, vpos.CapPreauth3D, vpos.CapPostauth, vpos.CapCancel, vpos.CapRefund, vpos.CapSearch}
+	pointsNote := "PayFor API'sinde puan işlemleri için standart bir alan yoktur; puan işlemleri desteklenmez."
+	if a.bank.ParaPuan {
+		caps = append(caps, vpos.CapPointsSale, vpos.CapPointsRefund, vpos.CapPointsInquiry)
+		pointsNote = "ParaPuan ile ödemede tutarın tamamı puanla, tek çekim ve 3D'siz ödenir (kısmi puan kullanımı desteklenmez). Puanlı satışın iadesi farklı gün sonunda yapılabilir."
+	}
 	return vpos.Definition{
 		Code: a.bank.Code, Name: a.bank.Name, Group: vpos.GroupBank, Family: "payfor", IssuerKey: a.bank.IssuerKey,
 		Description: a.bank.Name + " Sanal POS (PayFor)",
@@ -58,8 +66,8 @@ func (a *Adapter) Definition() vpos.Definition {
 			{Key: "apiUrl", Label: "Özel API URL (opsiyonel)"},
 			{Key: "gateUrl", Label: "Özel 3D Gate URL (opsiyonel)"},
 		},
-		Capabilities: []vpos.Capability{vpos.CapSale, vpos.CapSale3D, vpos.CapPreauth, vpos.CapPreauth3D, vpos.CapPostauth, vpos.CapCancel, vpos.CapRefund, vpos.CapSearch},
-		Notes:        append([]string{"PayFor API'sinde puan işlemleri için standart bir alan yoktur; puan işlemleri desteklenmez."}, a.bank.Notes...),
+		Capabilities: caps,
+		Notes:        append([]string{pointsNote}, a.bank.Notes...),
 		ThreeDModels: []string{"3DPay", "3DModel"}, MaxInstallment: 12, Currencies: []vpos.Currency{vpos.TRY, vpos.USD, vpos.EUR, vpos.GBP}, Color: a.bank.Color,
 	}
 }
@@ -158,7 +166,7 @@ func txType(preauth bool) string {
 
 func (a *Adapter) Sale(ctx context.Context, env *vpos.Env, req *vpos.PaymentRequest) *vpos.TxResult {
 	if req.Points != nil {
-		return vpos.FromError(&vpos.ConfigError{Msg: "Bu sağlayıcı puanla ödemeyi desteklemiyor"})
+		return a.paraPuanSale(ctx, env, req)
 	}
 	ac, err := load(env, false)
 	if err != nil {
@@ -183,7 +191,7 @@ func hash3D(f map[string]string, merchantPass string) string {
 
 func (a *Adapter) Begin3DS(ctx context.Context, env *vpos.Env, req *vpos.ThreeDSRequest) (*vpos.ThreeDSBegin, *vpos.TxResult) {
 	if req.Points != nil {
-		return nil, vpos.FromError(&vpos.ConfigError{Msg: "Bu sağlayıcı puanla ödemeyi desteklemiyor"})
+		return nil, vpos.FromError(&vpos.ConfigError{Msg: "Puanla ödeme 3D'siz yapılır (secure: false)"})
 	}
 	ac, err := load(env, true)
 	if err != nil {
@@ -320,4 +328,76 @@ func (a *Adapter) Search(ctx context.Context, env *vpos.Env, req *vpos.SearchReq
 		state = vpos.SearchPreauth
 	}
 	return &vpos.SearchResult{Found: true, State: state, Code: code, AuthCode: vpos.Get(m, "AuthCode"), RRN: vpos.Get(m, "HostRefNum"), Raw: vpos.Redact(m)}
+}
+
+// paraPuanSale tutarın tamamını ParaPuan ile tahsil eder (TxnType=ParaPuanAuth, §5.12). PurchAmount ve BonusAmount eşit olmalıdır.
+func (a *Adapter) paraPuanSale(ctx context.Context, env *vpos.Env, req *vpos.PaymentRequest) *vpos.TxResult {
+	switch {
+	case !a.bank.ParaPuan:
+		return vpos.FromError(&vpos.ConfigError{Msg: "Bu sağlayıcı puanla ödemeyi desteklemiyor"})
+	case req.Points.Amount != req.Amount:
+		return vpos.FromError(&vpos.ConfigError{Msg: "ParaPuan ile ödemede tutarın tamamı puanla ödenmelidir (points.amount = amount)"})
+	case req.Currency != vpos.TRY || req.Installment > 1 || req.IsPreauth():
+		return vpos.FromError(&vpos.ConfigError{Msg: "ParaPuan ile ödeme yalnızca TL, tek çekim satış olarak yapılır"})
+	}
+	ac, err := load(env, false)
+	if err != nil {
+		return vpos.FromError(err)
+	}
+	amt := vpos.Decimal(req.Amount)
+	body := append(ac.base(),
+		vpos.F("MOTO", "0"), vpos.F("OrderId", req.OrderID), vpos.F("SecureType", "NonSecure"), vpos.F("TxnType", "ParaPuanAuth"),
+		vpos.F("PurchAmount", amt), vpos.F("BonusAmount", amt), vpos.F("Currency", "949"), vpos.F("Lang", "TR"),
+		vpos.F("CardHolderName", vpos.ASCIIFold(req.Card.Holder)), vpos.F("Pan", req.Card.Number),
+		vpos.F("Expiry", req.Card.MM()+req.Card.YY()), vpos.F("Cvv2", req.Card.CVV))
+	m, err := a.call(ctx, env, body)
+	if err != nil {
+		return vpos.FromError(err)
+	}
+	res := mapResp(m, 1)
+	if res.Approved() {
+		res.PointsUsed = req.Points.Amount
+		if res.Refs["orderId"] == "" {
+			res.Refs["orderId"] = req.OrderID
+		}
+	}
+	return res
+}
+
+// PointsInquiry kartın kullanılabilir ParaPuan bakiyesini sorgular (TxnType=ParaPuanInquiry, §5.11).
+// Kullanılabilir tutar AvailablePoint (HSBC kökenli kartlarda KullanilabilirNakitPuanTutari) alanındadır.
+func (a *Adapter) PointsInquiry(ctx context.Context, env *vpos.Env, req *vpos.PointsInquiryRequest) *vpos.PointsInquiryResult {
+	fail := func(r *vpos.TxResult) *vpos.PointsInquiryResult {
+		return &vpos.PointsInquiryResult{Code: r.Code, Message: r.Message, ErrorKind: r.ErrorKind, Raw: r.Raw}
+	}
+	if !a.bank.ParaPuan {
+		return fail(vpos.Failure(vpos.ErrUnsupported, "Bu sağlayıcıda puan sorgulama yok", "UNSUPPORTED", vpos.TxResult{}))
+	}
+	ac, err := load(env, false)
+	if err != nil {
+		return fail(vpos.FromError(err))
+	}
+	m, err := a.call(ctx, env, append(ac.base(),
+		vpos.F("OrderId", req.OrderID), vpos.F("SecureType", "Inquiry"), vpos.F("TxnType", "ParaPuanInquiry"), vpos.F("Currency", "949"), vpos.F("Lang", "TR"),
+		vpos.F("CardHolderName", vpos.ASCIIFold(req.Card.Holder)), vpos.F("Pan", req.Card.Number),
+		vpos.F("Expiry", req.Card.MM()+req.Card.YY()), vpos.F("Cvv2", req.Card.CVV)))
+	if err != nil {
+		return fail(vpos.FromError(err))
+	}
+	if r := mapResp(m, 0); !r.Approved() {
+		return fail(r)
+	}
+	out := &vpos.PointsInquiryResult{OK: true, Code: "00", Raw: vpos.Redact(m)}
+	for _, k := range []struct{ key, name string }{
+		{"AvailablePoint", "ParaPuan"}, {"KullanilabilirNakitPuanTutari", "Nakit puan"}, {"KullanilabilirMilPuanTutari", "Mil puan"},
+	} {
+		if v := vpos.Get(m, k.key); v != "" {
+			b := vpos.PointBalance{Name: k.name, Value: v, AmountMinor: vpos.ParseMinor(v)}
+			out.Balances = append(out.Balances, b)
+			if k.key != "KullanilabilirMilPuanTutari" && out.TotalAmount == 0 {
+				out.TotalAmount = b.AmountMinor
+			}
+		}
+	}
+	return out
 }

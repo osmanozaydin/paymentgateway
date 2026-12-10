@@ -87,3 +87,45 @@ func TestBegin3DSSigned(t *testing.T) {
 		t.Fatalf("3D formu hatalı: %+v", b.Init)
 	}
 }
+
+// API dokümanı §5.11: ParaPuanInquiry, kullanılabilir puan AvailablePoint alanında döner.
+func TestParaPuanInquiry(t *testing.T) {
+	f := &fake{resp: `<PayforResponse><OrderId>Q1</OrderId><ProcReturnCode>00</ProcReturnCode><TxnResult>Success</TxnResult><AvailablePoint>12.50</AvailablePoint></PayforResponse>`}
+	r := qnb().PointsInquiry(context.Background(), env(f), &vpos.PointsInquiryRequest{OrderID: "Q1", Card: card, Currency: vpos.TRY})
+	if !r.OK || r.TotalAmount != 1250 || len(r.Balances) != 1 {
+		t.Fatalf("sonuç: %+v", r)
+	}
+	for _, want := range []string{"<TxnType>ParaPuanInquiry</TxnType>", "<SecureType>Inquiry</SecureType>", "<Pan>4155650100416111</Pan>"} {
+		if !strings.Contains(f.last, want) {
+			t.Fatalf("istekte %s yok: %s", want, f.last)
+		}
+	}
+	// Enpara'da ParaPuan yok.
+	en := &Adapter{bank: banks[1]}
+	if r := en.PointsInquiry(context.Background(), env(&fake{}), &vpos.PointsInquiryRequest{Card: card}); r.OK || r.ErrorKind != vpos.ErrUnsupported {
+		t.Fatalf("enpara: %+v", r)
+	}
+}
+
+// §5.12: ParaPuanAuth, PurchAmount = BonusAmount; kısmi puan kullanımı yoktur.
+func TestParaPuanSale(t *testing.T) {
+	f := &fake{resp: `<PayforResponse><OrderId>Q2</OrderId><AuthCode>111111</AuthCode><ProcReturnCode>00</ProcReturnCode><TxnResult>Success</TxnResult><HostRefNum>H2</HostRefNum></PayforResponse>`}
+	req := &vpos.PaymentRequest{OrderID: "Q2", Amount: 1250, Currency: vpos.TRY, Installment: 1, Kind: "sale", Card: card, Points: &vpos.PointsUse{Amount: 1250}}
+	r := qnb().Sale(context.Background(), env(f), req)
+	if !r.Approved() || r.PointsUsed != 1250 || r.Refs["orderId"] != "Q2" {
+		t.Fatalf("sonuç: %+v", r)
+	}
+	for _, want := range []string{"<TxnType>ParaPuanAuth</TxnType>", "<PurchAmount>12.50</PurchAmount>", "<BonusAmount>12.50</BonusAmount>", "<SecureType>NonSecure</SecureType>"} {
+		if !strings.Contains(f.last, want) {
+			t.Fatalf("istekte %s yok: %s", want, f.last)
+		}
+	}
+	part := *req
+	part.Points = &vpos.PointsUse{Amount: 500}
+	if r := qnb().Sale(context.Background(), env(&fake{}), &part); r.ErrorKind != vpos.ErrConfig {
+		t.Fatalf("kısmi puan reddedilmeli: %+v", r)
+	}
+	if r := (&Adapter{bank: banks[1]}).Sale(context.Background(), env(&fake{}), req); r.ErrorKind != vpos.ErrConfig {
+		t.Fatalf("enpara puan reddedilmeli: %+v", r)
+	}
+}
