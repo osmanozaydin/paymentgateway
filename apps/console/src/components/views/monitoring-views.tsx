@@ -33,7 +33,7 @@ export function MonitoringOverviewView() {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card>
-          <h3 className="mb-3 text-sm font-bold">Son 24 saat: ödeme durumları</h3>
+          <h3 className="mb-3 text-sm font-semibold">Son 24 saat: ödeme durumları</h3>
           {statusRow.length === 0 ? <p className="text-sm text-muted">Son 24 saatte ödeme yok.</p> : (
             <div className="space-y-2">
               {statusRow.map(([s, n]) => (
@@ -46,7 +46,7 @@ export function MonitoringOverviewView() {
           )}
         </Card>
         <Card>
-          <h3 className="mb-3 text-sm font-bold">Kuyruklar ve gecikmeler</h3>
+          <h3 className="mb-3 text-sm font-semibold">Kuyruklar ve gecikmeler</h3>
           <div className="space-y-3 text-sm">
             <Row label="15 dk'dan uzun süredir sonuçlanmamış ödeme" value={data.stuckPending} warnAbove={0} hint="Mutabakat işçisi bunları kısa sürede almalı; sürekli artıyorsa işçiyi kontrol edin." />
             <Row label="Gönderilmeyi bekleyen webhook" value={data.webhookPending} warnAbove={50} />
@@ -138,7 +138,7 @@ function ProviderDetailModal({ provider, onClose }: { provider: ProviderHealth; 
           <StatCard label="24s deneme" value={num(provider.attempts24h)} />
         </div>
         <div className="flex items-center justify-between">
-          <h4 className="text-sm font-bold">İşlem hacmi</h4>
+          <h4 className="text-sm font-semibold">İşlem hacmi</h4>
           <Select className="!h-8 !w-32" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
             <option value={1}>Son 1 saat</option>
             <option value={24}>Son 24 saat</option>

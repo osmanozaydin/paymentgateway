@@ -10,13 +10,13 @@ export const cn = clsx;
 // ---------- Button ----------
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md"; loading?: boolean };
 export function Button({ variant = "primary", size = "md", loading, className, children, disabled, ...p }: BtnProps) {
-  const base = "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap";
-  const sizes = { sm: "h-8 px-3 text-[13px]", md: "h-10 px-4 text-sm" };
+  const base = "inline-flex items-center justify-center gap-2 rounded-[4px] font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+  const sizes = { sm: "h-8 px-3 text-[13px]", md: "h-10 px-4 text-[14px]" };
   const variants = {
-    primary: "bg-gradient-to-br from-brand to-brand2 text-white shadow-sm hover:brightness-110",
-    secondary: "border border-line bg-surface text-ink hover:bg-surface2",
+    primary: "border border-ink bg-ink text-bg hover:border-brand hover:bg-brand hover:text-onbrand",
+    secondary: "border border-linestrong bg-transparent text-ink hover:bg-ink hover:text-bg",
     ghost: "text-muted hover:bg-surface2 hover:text-ink",
-    danger: "bg-err text-white hover:brightness-110",
+    danger: "border border-err bg-err text-white hover:brightness-110",
   };
   return (
     <button className={cn(base, sizes[size], variants[variant], className)} disabled={disabled || loading} {...p}>
@@ -27,11 +27,11 @@ export function Button({ variant = "primary", size = "md", loading, className, c
 }
 
 export function LinkButton({ href, children, variant = "secondary", size = "md", className }: { href: string; children: ReactNode; variant?: "primary" | "secondary" | "ghost"; size?: "sm" | "md"; className?: string }) {
-  const base = "inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition whitespace-nowrap";
-  const sizes = { sm: "h-8 px-3 text-[13px]", md: "h-10 px-4 text-sm" };
+  const base = "inline-flex items-center justify-center gap-2 rounded-[4px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+  const sizes = { sm: "h-8 px-3 text-[13px]", md: "h-10 px-4 text-[14px]" };
   const variants = {
-    primary: "bg-gradient-to-br from-brand to-brand2 text-white shadow-sm hover:brightness-110",
-    secondary: "border border-line bg-surface text-ink hover:bg-surface2",
+    primary: "border border-ink bg-ink text-bg hover:border-brand hover:bg-brand hover:text-onbrand",
+    secondary: "border border-linestrong bg-transparent text-ink hover:bg-ink hover:text-bg",
     ghost: "text-muted hover:bg-surface2 hover:text-ink",
   };
   return (
@@ -43,15 +43,15 @@ export function LinkButton({ href, children, variant = "secondary", size = "md",
 
 // ---------- Layout blocks ----------
 export function Card({ children, className, pad = true }: { children: ReactNode; className?: string; pad?: boolean }) {
-  return <div className={cn("rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgba(15,23,42,.04)]", pad && "p-5", className)}>{children}</div>;
+  return <div className={cn("rounded-[6px] border border-line bg-surface", pad && "p-5", className)}>{children}</div>;
 }
 
 export function PageHeader({ title, desc, actions }: { title: string; desc?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-3 border-b border-line pb-5">
       <div>
-        <h1 className="text-[22px] font-bold tracking-tight">{title}</h1>
-        {desc && <p className="mt-1 max-w-2xl text-sm text-muted">{desc}</p>}
+        <h1 className="display text-[34px] leading-[1.1] text-ink">{title}</h1>
+        {desc && <p className="mt-2 max-w-2xl text-[14.5px] leading-relaxed text-muted">{desc}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -61,8 +61,8 @@ export function PageHeader({ title, desc, actions }: { title: string; desc?: str
 export function StatCard({ label, value, sub, tone }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "ok" | "err" | "brand" }) {
   return (
     <Card className="!p-4">
-      <div className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</div>
-      <div className={cn("mt-1.5 text-2xl font-bold tracking-tight", tone === "ok" && "text-ok", tone === "err" && "text-err", tone === "brand" && "text-brand")}>{value}</div>
+      <div className="eyebrow">{label}</div>
+      <div className={cn("mt-2.5 font-mono text-[24px] font-medium tracking-tight tabular-nums", tone === "ok" && "text-ok", tone === "err" && "text-err", tone === "brand" && "text-brand")}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-muted">{sub}</div>}
     </Card>
   );
@@ -79,7 +79,7 @@ const tones: Record<Tone, string> = {
   brand: "bg-brandsoft text-brand border-transparent",
 };
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  return <span className={cn("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold", tones[tone], className)}>{children}</span>;
+  return <span className={cn("inline-flex items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[12px] font-medium", tones[tone], className)}>{children}</span>;
 }
 
 const PAYMENT_STATUS: Record<string, [string, Tone]> = {
@@ -102,14 +102,14 @@ export function StatusBadge({ status }: { status: string }) {
 export function Field({ label, hint, error, children, className }: { label?: string; hint?: string; error?: string; children: ReactNode; className?: string }) {
   return (
     <label className={cn("block", className)}>
-      {label && <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-muted">{label}</span>}
+      {label && <span className="mb-1.5 block text-[13px] font-medium text-ink">{label}</span>}
       {children}
       {error ? <span className="mt-1 block text-xs text-err">{error}</span> : hint ? <span className="mt-1 block text-xs text-muted">{hint}</span> : null}
     </label>
   );
 }
 
-const inputCls = "h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none transition placeholder:text-muted/60 focus:border-brand focus:ring-4 focus:ring-brand/10 disabled:opacity-60";
+const inputCls = "h-10 w-full rounded-[4px] border border-line bg-surface px-3 text-[14px] outline-none transition-colors placeholder:text-muted/60 focus:border-ink focus:ring-1 focus:ring-ink disabled:opacity-60";
 export function Input({ className, invalid, ...p }: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }) {
   return <input className={cn(inputCls, invalid && "!border-err", className)} {...p} />;
 }
@@ -127,8 +127,8 @@ export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAre
 export function Switch({ checked, onChange, label, disabled }: { checked: boolean; onChange: (v: boolean) => void; label?: string; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)} className="inline-flex items-center gap-2.5 disabled:opacity-50">
-      <span className={cn("relative h-6 w-11 rounded-full transition", checked ? "bg-brand" : "bg-line")}>
-        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition", checked ? "left-[22px]" : "left-0.5")} />
+      <span className={cn("relative h-6 w-11 rounded-full transition-colors", checked ? "bg-brand" : "bg-line")}>
+        <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-surface transition-all", checked ? "left-[22px]" : "left-0.5")} />
       </span>
       {label && <span className="text-sm">{label}</span>}
     </button>
@@ -151,7 +151,7 @@ export function ChipSelect({ options, value, onChange }: { options: { value: str
       {options.map((o) => {
         const on = value.includes(o.value);
         return (
-          <button key={o.value} type="button" onClick={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])} className={cn("rounded-full border px-3 py-1 text-xs font-semibold transition", on ? "border-brand bg-brandsoft text-brand" : "border-line text-muted hover:bg-surface2")}>
+          <button key={o.value} type="button" onClick={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])} className={cn("rounded-[3px] border px-2.5 py-1 text-[12.5px] font-medium transition-colors", on ? "border-ink bg-ink text-bg" : "border-line text-muted hover:border-ink hover:text-ink")}>
             {o.label}
           </button>
         );
@@ -171,11 +171,11 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4">
-      <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={onClose} />
-      <div className={cn("fade-in relative flex max-h-[90vh] w-full flex-col rounded-2xl border border-line bg-surface shadow-2xl", wide ? "max-w-3xl" : "max-w-lg")} role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <div className={cn("fade-in relative flex max-h-[90vh] w-full flex-col rounded-[6px] border border-linestrong bg-surface", wide ? "max-w-3xl" : "max-w-lg")} role="dialog" aria-modal="true" aria-label={title}>
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 className="text-base font-bold">{title}</h2>
-          <button onClick={onClose} className="rounded-lg p-1 text-muted hover:bg-surface2" aria-label="Kapat">
+          <h2 className="text-[16px] font-semibold">{title}</h2>
+          <button onClick={onClose} className="rounded-[4px] p-1 text-muted hover:bg-surface2 hover:text-ink" aria-label="Kapat">
             <X className="h-5 w-5" />
           </button>
         </div>
@@ -202,7 +202,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div className="fixed bottom-4 right-4 z-[60] flex w-80 flex-col gap-2">
         {items.map((t) => (
-          <div key={t.id} className="fade-in flex items-start gap-2.5 rounded-xl border border-line bg-surface p-3 text-sm shadow-lg">
+          <div key={t.id} role="status" className="fade-in flex items-start gap-2.5 rounded-[4px] border border-linestrong bg-surface p-3 text-sm">
             {t.tone === "ok" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-ok" /> : t.tone === "err" ? <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-err" /> : <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" />}
             <span>{t.text}</span>
           </div>
@@ -223,14 +223,14 @@ export function errText(e: unknown): string {
 
 // ---------- Alert / boş / yükleniyor ----------
 export function Alert({ tone = "info", title, children }: { tone?: "info" | "warn" | "err" | "ok"; title?: string; children?: ReactNode }) {
-  const map = { info: ["bg-infosoft text-info", Info], warn: ["bg-warnsoft text-warn", AlertTriangle], err: ["bg-errsoft text-err", XCircle], ok: ["bg-oksoft text-ok", CheckCircle2] } as const;
+  const map = { info: ["border-info bg-infosoft/70", Info], warn: ["border-warn bg-warnsoft/70", AlertTriangle], err: ["border-err bg-errsoft/70", XCircle], ok: ["border-ok bg-oksoft/70", CheckCircle2] } as const;
   const [cls, Icon] = map[tone];
   return (
-    <div className={cn("flex gap-3 rounded-xl p-3.5 text-sm", cls)}>
+    <div className={cn("flex gap-3 border-l-2 px-4 py-3 text-sm text-ink", cls)}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" />
       <div>
         {title && <div className="font-semibold">{title}</div>}
-        {children && <div className={cn(title && "mt-0.5 opacity-90")}>{children}</div>}
+        {children && <div className={cn(title && "mt-0.5 text-muted")}>{children}</div>}
       </div>
     </div>
   );
@@ -251,8 +251,8 @@ export function Loading({ label = "Yükleniyor..." }: { label?: string }) {
 export function EmptyState({ icon, title, desc, action }: { icon?: ReactNode; title: string; desc?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-14 text-center">
-      {icon && <div className="mb-1 grid h-12 w-12 place-items-center rounded-2xl bg-brandsoft text-brand">{icon}</div>}
-      <div className="text-base font-semibold">{title}</div>
+      {icon && <div className="mb-1 grid h-11 w-11 place-items-center rounded-[4px] border border-line text-muted">{icon}</div>}
+      <div className="text-[16px] font-semibold">{title}</div>
       {desc && <div className="max-w-sm text-sm text-muted">{desc}</div>}
       {action && <div className="mt-2">{action}</div>}
     </div>
@@ -278,7 +278,7 @@ export function Table({ children }: { children: ReactNode }) {
   );
 }
 export const Th = ({ children, className }: { children?: ReactNode; className?: string }) => (
-  <th className={cn("whitespace-nowrap border-b border-line bg-surface2 px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-muted first:rounded-tl-xl last:rounded-tr-xl", className)}>{children}</th>
+  <th className={cn("whitespace-nowrap border-b border-linestrong px-4 py-2.5 text-[12.5px] font-semibold text-ink", className)}>{children}</th>
 );
 export const Td = ({ children, className, colSpan }: { children?: ReactNode; className?: string; colSpan?: number }) => (
   <td colSpan={colSpan} className={cn("border-b border-line px-4 py-3 align-middle", className)}>
@@ -331,7 +331,7 @@ export function CopyButton({ text, label = "Kopyala" }: { text: string; label?: 
 }
 
 export function Code({ children, className }: { children: ReactNode; className?: string }) {
-  return <code className={cn("rounded-md bg-surface2 px-1.5 py-0.5 font-mono text-[12.5px]", className)}>{children}</code>;
+  return <code className={cn("rounded-[3px] bg-surface2 px-1.5 py-0.5 font-mono text-[12.5px]", className)}>{children}</code>;
 }
 
 export function ModeToggle({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -341,9 +341,9 @@ export function ModeToggle({ value, onChange }: { value: string; onChange: (v: s
     { v: "test", l: "Test" },
   ];
   return (
-    <div className="inline-flex rounded-xl border border-line bg-surface p-0.5">
+    <div className="inline-flex rounded-[4px] border border-line bg-surface p-0.5">
       {opts.map((o) => (
-        <button key={o.v} onClick={() => onChange(o.v)} className={cn("rounded-lg px-3 py-1.5 text-xs font-semibold transition", value === o.v ? "bg-brand text-white" : "text-muted hover:text-ink")}>
+        <button key={o.v} onClick={() => onChange(o.v)} className={cn("rounded-[3px] px-3 py-1.5 text-[12.5px] font-medium transition-colors", value === o.v ? "bg-ink text-bg" : "text-muted hover:text-ink")}>
           {o.l}
         </button>
       ))}
@@ -353,9 +353,9 @@ export function ModeToggle({ value, onChange }: { value: string; onChange: (v: s
 
 export function Tabs({ items, current }: { items: { href: string; label: string; key: string }[]; current: string }) {
   return (
-    <div className="scroll-thin mb-6 flex gap-1 overflow-x-auto border-b border-line">
+    <div className="mb-6 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       {items.map((t) => (
-        <Link key={t.key} href={t.href} className={cn("-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition", current === t.key ? "border-brand text-brand" : "border-transparent text-muted hover:text-ink")}>
+        <Link key={t.key} href={t.href} className={cn("-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-[14px] font-medium transition-colors", current === t.key ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink")}>
           {t.label}
         </Link>
       ))}
@@ -395,14 +395,14 @@ export function BarChart({ data, height = 180, format }: { data: { label: string
           const h = (d.value / max) * 46;
           return (
             <g key={i}>
-              <rect x={i * bw + bw * 0.15} y={50 - h} width={bw * 0.7} height={Math.max(h, d.value > 0 ? 0.6 : 0)} rx="0.6" fill="var(--brand)" opacity="0.85">
+              <rect x={i * bw + bw * 0.15} y={50 - h} width={bw * 0.7} height={Math.max(h, d.value > 0 ? 0.6 : 0)} rx="0.3" fill="var(--brand)">
                 <title>{`${d.label}: ${format ? format(d.value) : d.value}`}</title>
               </rect>
             </g>
           );
         })}
       </svg>
-      <div className="mt-1 flex justify-between text-[11px] text-muted">
+      <div className="mt-1 flex justify-between font-mono text-[11px] text-muted">
         <span>{data[0]?.label}</span>
         <span>{data[data.length - 1]?.label}</span>
       </div>
@@ -418,8 +418,8 @@ export function ProgressRow({ label, value, max, right, tone = "brand" }: { labe
         <span className="truncate font-medium">{label}</span>
         <span className="ml-3 shrink-0 text-muted">{right}</span>
       </div>
-      <div className="h-1.5 rounded-full bg-surface2">
-        <div className={cn("h-1.5 rounded-full", tone === "ok" ? "bg-ok" : "bg-brand")} style={{ width: `${w}%` }} />
+      <div className="h-1.5 rounded-[2px] bg-surface2">
+        <div className={cn("h-1.5 rounded-[2px]", tone === "ok" ? "bg-ok" : "bg-brand")} style={{ width: `${w}%` }} />
       </div>
     </div>
   );

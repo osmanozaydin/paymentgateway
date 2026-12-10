@@ -57,7 +57,7 @@ export function PaymentsView({ admin }: { admin?: boolean }) {
               <RefreshCw className="h-4 w-4" /> Yenile
             </Button>
             {exportUrl && (
-              <a href={exportUrl} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold hover:bg-surface2">
+              <a href={exportUrl} className="inline-flex h-10 items-center gap-2 rounded-[4px] border border-linestrong px-4 text-sm font-semibold transition-colors hover:bg-ink hover:text-bg">
                 <Download className="h-4 w-4" /> CSV
               </a>
             )}
@@ -234,7 +234,7 @@ export function PaymentDetail({ id }: { id: string }) {
   return (
     <div>
       <div className="mb-4 text-sm">
-        <Link href={href("/payments")} className="text-muted hover:text-ink">
+        <Link href={href("/payments")} className="eyebrow hover:text-ink">
           ← İşlemler
         </Link>
       </div>
@@ -287,7 +287,7 @@ export function PaymentDetail({ id }: { id: string }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <h3 className="mb-3 text-sm font-bold">Ödeme</h3>
+          <h3 className="mb-3 text-sm font-semibold">Ödeme</h3>
           <KV
             items={[
               ["Tür", p.kind === "preauth" ? "Ön provizyon" : "Satış"],
@@ -305,7 +305,7 @@ export function PaymentDetail({ id }: { id: string }) {
           />
         </Card>
         <Card>
-          <h3 className="mb-3 text-sm font-bold">Kart ve komisyon</h3>
+          <h3 className="mb-3 text-sm font-semibold">Kart ve komisyon</h3>
           <KV
             items={[
               ["Kart", p.card ? `${p.card.brand ?? ""} •••• ${p.card.last4} (BIN ${p.card.bin})` : "—"],
@@ -324,7 +324,7 @@ export function PaymentDetail({ id }: { id: string }) {
 
       <Card pad={false} className="mt-4 overflow-hidden">
         <div className="px-5 py-4">
-          <h3 className="text-sm font-bold">Sanal POS denemeleri</h3>
+          <h3 className="text-sm font-semibold">Sanal POS denemeleri</h3>
           <p className="text-xs text-muted">Yönlendirme ve failover sırasında yapılan tüm sağlayıcı çağrıları.</p>
         </div>
         <Table>
@@ -361,7 +361,7 @@ export function PaymentDetail({ id }: { id: string }) {
 
       <Card pad={false} className="mt-4 overflow-hidden">
         <div className="px-5 py-4">
-          <h3 className="text-sm font-bold">Kapama, iptal ve iade hareketleri</h3>
+          <h3 className="text-sm font-semibold">Kapama, iptal ve iade hareketleri</h3>
         </div>
         {(p.transactions ?? []).length === 0 ? (
           <div className="px-5 pb-6 text-sm text-muted">Henüz hareket yok.</div>

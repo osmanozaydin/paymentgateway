@@ -17,8 +17,11 @@ interface Flow {
 
 function page(title: string, msg: string, href: string, status = 400) {
   const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-<body style="font-family:system-ui;display:grid;place-items:center;min-height:100vh;margin:0;background:#f5f6fa;color:#0f172a"><div style="max-width:440px;background:#fff;padding:36px;border-radius:18px;box-shadow:0 12px 40px #0001;text-align:center">
-<h2 style="margin:0 0 8px">${title}</h2><p style="color:#64748b;line-height:1.5">${msg}</p><a href="${href}" style="display:inline-block;margin-top:12px;background:#4f46e5;color:#fff;padding:12px 22px;border-radius:12px;text-decoration:none;font-weight:600">Tekrar dene</a></div>`;
+<style>:root{--bg:#f4f2ec;--s:#fbfaf6;--l:#d6d1c4;--i:#1c1b17;--m:#5d594f;--b:#145c45}@media(prefers-color-scheme:dark){:root{--bg:#151411;--s:#1c1b17;--l:#37342d;--i:#ece8dc;--m:#a39e92;--b:#6fc2a0}}
+body{font-family:Inter,ui-sans-serif,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:var(--bg);color:var(--i)}
+.c{max-width:440px;background:var(--s);border:1px solid var(--l);border-radius:6px;padding:32px}h2{font:400 30px/1.1 Georgia,serif;margin:0 0 10px;letter-spacing:-.015em}p{color:var(--m);line-height:1.6;margin:0}
+a{display:inline-flex;margin-top:20px;background:var(--i);color:var(--bg);border:1px solid var(--i);padding:11px 18px;border-radius:4px;text-decoration:none;font-weight:600}a:hover{background:var(--b);border-color:var(--b);color:#fff}</style>
+<body><div class="c"><h2>${title}</h2><p>${msg}</p><a href="${href}">Tekrar dene</a></div>`;
   return new NextResponse(html, { status, headers: { "content-type": "text/html; charset=utf-8" } });
 }
 

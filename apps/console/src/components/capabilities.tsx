@@ -40,7 +40,7 @@ export function CapabilityGrid({ caps }: { caps: Capability[] }) {
 
 export function ProviderAvatar({ name, color, size = 40 }: { name: string; color?: string; size?: number }) {
   return (
-    <div className="grid shrink-0 place-items-center rounded-xl font-bold text-white" style={{ width: size, height: size, background: color || "#64748b", fontSize: size * 0.42 }}>
+    <div className="grid shrink-0 place-items-center rounded-[4px] font-semibold text-white" style={{ width: size, height: size, background: color || "var(--muted)", fontSize: size * 0.42 }}>
       {name.trim().slice(0, 1).toUpperCase()}
     </div>
   );

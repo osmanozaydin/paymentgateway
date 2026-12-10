@@ -111,6 +111,20 @@ const adminNav: Group[] = [
   },
 ];
 
+/** Sitedeki kelime işaretiyle aynı: iki hat bir noktada birleşir. */
+function Logo() {
+  return (
+    <span className="inline-flex items-center gap-2.5">
+      <svg width={22} height={22} viewBox="0 0 24 24" aria-hidden>
+        <rect x="0.5" y="0.5" width="23" height="23" rx="3" fill="currentColor" />
+        <path d="M5 7h6.5a3 3 0 0 1 3 3v0a3 3 0 0 0 3 3H19M5 17h6.5a3 3 0 0 0 3-3" fill="none" stroke="var(--bg)" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="19" cy="13" r="1.6" fill="var(--bg)" />
+      </svg>
+      <span className="text-[16px] font-semibold tracking-[-0.01em]">paymentgateway</span>
+    </span>
+  );
+}
+
 const ROLE_TR: Record<string, string> = { owner: "Hesap sahibi", admin: "Yönetici", developer: "Geliştirici", finance: "Finans", viewer: "Görüntüleyici" };
 
 /** Sağ üst kullanıcı menüsü: profil, güvenlik, hesap değiştirme ve çıkış. */
@@ -130,11 +144,11 @@ function UserMenu({ area, user, ssoUrl, settingsHref }: { area: "merchant" | "ad
   }, [open]);
   const initial = (user.name || user.email).slice(0, 1).toUpperCase();
   const role = area === "admin" ? user.roles.join(", ") : ROLE_TR[user.trole] ?? user.trole;
-  const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-ink hover:bg-surface2";
+  const item = "flex w-full items-center gap-2.5 rounded-[4px] px-3 py-2 text-sm text-ink hover:bg-surface2";
   return (
     <div ref={ref} className="relative ml-auto">
-      <button onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} className="flex items-center gap-2.5 rounded-xl py-1 pl-1 pr-2 hover:bg-surface2">
-        <span className="grid h-9 w-9 place-items-center rounded-full bg-brandsoft text-sm font-bold text-brand">{initial}</span>
+      <button onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} className="flex items-center gap-2.5 rounded-[4px] py-1 pl-1 pr-2 hover:bg-surface2">
+        <span className="grid h-8 w-8 place-items-center rounded-full border border-linestrong font-mono text-[13px] font-medium">{initial}</span>
         <span className="hidden text-left sm:block">
           <span className="block max-w-[180px] truncate text-sm font-semibold leading-tight">{user.name || user.email}</span>
           <span className="block max-w-[180px] truncate text-xs text-muted">{role}</span>
@@ -142,7 +156,7 @@ function UserMenu({ area, user, ssoUrl, settingsHref }: { area: "merchant" | "ad
         <ChevronDown className="h-4 w-4 text-muted" />
       </button>
       {open && (
-        <div role="menu" className="fade-in absolute right-0 top-12 z-50 w-64 rounded-2xl border border-line bg-surface p-1.5 shadow-xl">
+        <div role="menu" className="fade-in absolute right-0 top-12 z-50 w-64 rounded-[6px] border border-linestrong bg-surface p-1.5">
           <div className="border-b border-line px-3 pb-2.5 pt-1.5">
             <div className="truncate text-sm font-semibold">{user.name || "—"}</div>
             <div className="truncate text-xs text-muted">{user.email}</div>
@@ -176,7 +190,7 @@ export function Shell({ area, prefix, user, ssoUrl, docsUrl, edition = "cloud", 
     const external = it.href.startsWith("http");
     const full = external ? it.href : prefix + (it.href === "/" ? "" : it.href) || "/";
     const active = !external && (it.exact ? pathname === (prefix || "/") || pathname === full : pathname === full || pathname.startsWith(full + "/"));
-    const cls = cn("group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition", active ? "bg-brandsoft text-brand" : "text-muted hover:bg-surface2 hover:text-ink");
+    const cls = cn("group relative flex items-center gap-3 rounded-[4px] px-3 py-[7px] text-[14px] transition-colors", active ? "bg-surface2 font-medium text-ink before:absolute before:inset-y-1.5 before:-left-3 before:w-[2px] before:bg-brand" : "text-muted hover:bg-surface2/70 hover:text-ink");
     return external ? (
       <a key={it.href} href={it.href} target="_blank" rel="noreferrer" className={cls}>
         {it.icon}
@@ -196,60 +210,57 @@ export function Shell({ area, prefix, user, ssoUrl, docsUrl, edition = "cloud", 
       <ToastProvider>
         <div className="min-h-screen lg:grid lg:grid-cols-[264px_1fr]">
           {/* Yan menü */}
-          <aside className={cn("fixed inset-y-0 left-0 z-40 w-[264px] transform border-r border-line bg-surface transition lg:sticky lg:top-0 lg:h-screen lg:translate-x-0", open ? "translate-x-0" : "-translate-x-full")}>
-            <div className="flex h-16 items-center justify-between px-5">
-              <Link href={prefix || "/"} className="flex items-center gap-2.5 font-extrabold tracking-tight">
-                <span className="grid h-8 w-8 place-items-center rounded-xl bg-gradient-to-br from-brand to-brand2 text-white">₺</span>
-                <span>
-                  PaymentGateway
-                  {area === "admin" && <span className="ml-1.5 rounded-md bg-errsoft px-1.5 py-0.5 text-[10px] font-bold uppercase text-err">Admin</span>}
-                </span>
+          <aside className={cn("fixed inset-y-0 left-0 z-40 w-[264px] transform border-r border-line bg-bg transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0", open ? "translate-x-0" : "-translate-x-full")}>
+            <div className="flex h-[60px] items-center justify-between border-b border-line px-5">
+              <Link href={prefix || "/"} className="flex items-center gap-2 text-ink" aria-label="PaymentGateway ana sayfa">
+                <Logo />
+                {area === "admin" && <span className="rounded-[3px] border border-signal px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-signal">Admin</span>}
               </Link>
               <button className="lg:hidden" onClick={() => setOpen(false)} aria-label="Menüyü kapat">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <nav className="scroll-thin h-[calc(100vh-4rem-72px)] overflow-y-auto px-3 pb-4">
+            <nav className="scroll-thin h-[calc(100vh-60px-72px)] overflow-y-auto px-3 pb-4 pt-2" aria-label="Panel menüsü">
               {groups.map((g, i) => (
                 <div key={i} className="mb-3">
-                  {g.title && <div className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-muted/80">{g.title}</div>}
+                  {g.title && <div className="eyebrow px-3 pb-2 pt-4">{g.title}</div>}
                   <div className="space-y-0.5">{g.items.map(link)}</div>
                 </div>
               ))}
             </nav>
-            <div className="absolute inset-x-0 bottom-0 border-t border-line bg-surface p-3">
-              <div className="flex items-center gap-3 rounded-xl px-2 py-1.5">
-                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brandsoft text-sm font-bold text-brand">{(user.name || user.email).slice(0, 1).toUpperCase()}</div>
+            <div className="absolute inset-x-0 bottom-0 border-t border-line bg-bg p-3">
+              <div className="flex items-center gap-3 rounded-[4px] px-2 py-1.5">
+                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-linestrong font-mono text-[13px] font-medium">{(user.name || user.email).slice(0, 1).toUpperCase()}</div>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">{user.name || user.email}</div>
                   <div className="truncate text-xs text-muted">{area === "admin" ? user.roles.join(", ") : user.tname}</div>
                 </div>
-                <a href={`${ssoUrl}/account`} title="Hesabım" className="rounded-lg p-1.5 text-muted hover:bg-surface2">
+                <a href={`${ssoUrl}/account`} title="Hesabım" className="rounded-[4px] p-1.5 text-muted hover:bg-surface2 hover:text-ink">
                   <ShieldCheck className="h-4 w-4" />
                 </a>
                 {area === "merchant" && (
-                  <a href="/auth/login?prompt=select_account" title="Hesap değiştir" className="rounded-lg p-1.5 text-muted hover:bg-surface2">
+                  <a href="/auth/login?prompt=select_account" title="Hesap değiştir" className="rounded-[4px] p-1.5 text-muted hover:bg-surface2 hover:text-ink">
                     <RefreshCw className="h-4 w-4" />
                   </a>
                 )}
-                <a href={`/auth/logout?area=${area}`} title="Çıkış" className="rounded-lg p-1.5 text-muted hover:bg-surface2">
+                <a href={`/auth/logout?area=${area}`} title="Çıkış" className="rounded-[4px] p-1.5 text-muted hover:bg-surface2 hover:text-ink">
                   <LogOut className="h-4 w-4" />
                 </a>
               </div>
             </div>
           </aside>
-          {open && <div className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setOpen(false)} />}
+          {open && <div className="fixed inset-0 z-30 bg-ink/40 lg:hidden" onClick={() => setOpen(false)} />}
 
           {/* İçerik */}
           <div className="min-w-0">
-            <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-surface/80 px-4 backdrop-blur lg:px-8">
-              <button className="rounded-lg p-2 hover:bg-surface2 lg:hidden" onClick={() => setOpen(true)} aria-label="Menü">
+            <header className="sticky top-0 z-20 flex h-[60px] items-center gap-3 border-b border-line bg-bg/95 px-4 backdrop-blur lg:px-10">
+              <button className="rounded-[4px] p-2 hover:bg-surface2 lg:hidden" onClick={() => setOpen(true)} aria-label="Menü">
                 <Menu className="h-5 w-5" />
               </button>
-              <div className="min-w-0 truncate text-sm font-semibold text-muted">{area === "admin" ? "Yönetim Paneli" : user.tname || "Müşteri Paneli"}</div>
+              <div className="min-w-0 truncate"><span className="eyebrow">{area === "admin" ? "Yönetim paneli" : "Müşteri paneli"}</span>{area === "merchant" && user.tname && <span className="ml-3 text-[14px] font-medium text-ink">{user.tname}</span>}</div>
               <UserMenu area={area} user={user} ssoUrl={ssoUrl} settingsHref={area === "merchant" ? (prefix || "") + "/settings" : null} />
             </header>
-            <main className="mx-auto max-w-[1280px] px-4 py-6 lg:px-8">
+            <main id="icerik" className="mx-auto max-w-[1280px] px-4 py-8 lg:px-10">
               {merchant && merchant.status === "pending" && (
                 <div className="mb-5">
                   <Alert tone="warn" title="Hesabınız onay bekliyor">

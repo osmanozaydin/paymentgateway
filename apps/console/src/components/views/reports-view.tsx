@@ -10,7 +10,7 @@ import { BarChart, Card, ErrorBox, Field, Input, Loading, ModeToggle, PageHeader
 function BreakdownTable({ title, rows, labels }: { title: string; rows: Breakdown[]; labels?: Record<string, string> }) {
   return (
     <Card pad={false} className="overflow-hidden">
-      <div className="px-5 py-4 text-sm font-bold">{title}</div>
+      <div className="px-5 py-4 text-sm font-semibold">{title}</div>
       {rows.length === 0 ? (
         <div className="px-5 pb-6 text-sm text-muted">Veri yok</div>
       ) : (
@@ -57,7 +57,7 @@ export function ReportsView() {
         title="Raporlar"
         desc="Sanal POS, kart türü, taksit ve bankaya göre işlem dağılımı ile komisyon özeti. Tarihler Türkiye saatine göredir."
         actions={
-          <a href={`/bff${scope}/reports/export.csv?${qs}`} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold hover:bg-surface2">
+          <a href={`/bff${scope}/reports/export.csv?${qs}`} className="inline-flex h-10 items-center gap-2 rounded-[4px] border border-linestrong px-4 text-sm font-semibold transition-colors hover:bg-ink hover:text-bg">
             <Download className="h-4 w-4" /> İşlemleri CSV indir
           </a>
         }
@@ -74,13 +74,13 @@ export function ReportsView() {
       {data && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <Card className="!p-4"><div className="text-xs font-semibold uppercase text-muted">Brüt ciro</div><div className="mt-1 text-xl font-bold">{money(data.summary.grossVolume)}</div></Card>
-            <Card className="!p-4"><div className="text-xs font-semibold uppercase text-muted">İade</div><div className="mt-1 text-xl font-bold">{money(data.summary.refundedVolume)}</div></Card>
-            <Card className="!p-4"><div className="text-xs font-semibold uppercase text-muted">Komisyon</div><div className="mt-1 text-xl font-bold">{money(data.summary.commission)}</div></Card>
-            <Card className="!p-4"><div className="text-xs font-semibold uppercase text-muted">Net (komisyon sonrası)</div><div className="mt-1 text-xl font-bold text-brand">{money(data.summary.netVolume - data.summary.commission)}</div></Card>
+            <Card className="!p-4"><div className="eyebrow">Brüt ciro</div><div className="mt-1 font-mono text-[19px] font-medium tabular-nums">{money(data.summary.grossVolume)}</div></Card>
+            <Card className="!p-4"><div className="eyebrow">İade</div><div className="mt-1 font-mono text-[19px] font-medium tabular-nums">{money(data.summary.refundedVolume)}</div></Card>
+            <Card className="!p-4"><div className="eyebrow">Komisyon</div><div className="mt-1 font-mono text-[19px] font-medium tabular-nums">{money(data.summary.commission)}</div></Card>
+            <Card className="!p-4"><div className="eyebrow">Net (komisyon sonrası)</div><div className="mt-1 font-mono text-[19px] font-medium tabular-nums text-brand">{money(data.summary.netVolume - data.summary.commission)}</div></Card>
           </div>
           <Card>
-            <h3 className="mb-3 text-sm font-bold">Günlük ciro</h3>
+            <h3 className="mb-3 text-sm font-semibold">Günlük ciro</h3>
             {data.daily.length === 0 ? <div className="py-8 text-center text-sm text-muted">Bu aralıkta işlem yok</div> : <BarChart data={data.daily.map((d) => ({ label: d.day.slice(5), value: d.volume }))} format={(v) => money(v)} />}
           </Card>
           <BreakdownTable title="Sanal POS'a göre" rows={data.providers} />

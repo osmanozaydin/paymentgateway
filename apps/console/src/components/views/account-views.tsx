@@ -103,7 +103,7 @@ export function TeamView() {
           </Card>
           {data.invitations.length > 0 && (
             <>
-              <h3 className="mb-3 mt-6 text-sm font-bold">Bekleyen davetler</h3>
+              <h3 className="mb-3 mt-6 text-sm font-semibold">Bekleyen davetler</h3>
               <Card pad={false} className="overflow-hidden">
                 <Table>
                   <thead><tr><Th>E-posta</Th><Th>Rol</Th><Th>Son geçerlilik</Th></tr></thead>
@@ -113,7 +113,7 @@ export function TeamView() {
             </>
           )}
           <Card className="mt-6">
-            <h3 className="mb-3 text-sm font-bold">Roller</h3>
+            <h3 className="mb-3 text-sm font-semibold">Roller</h3>
             <dl className="grid gap-2 text-sm md:grid-cols-2">
               {Object.entries(ROLE_DESC).map(([r, d]) => <div key={r}><dt className="font-semibold">{ROLE_LABEL[r]}</dt><dd className="text-muted">{d}</dd></div>)}
             </dl>
@@ -130,7 +130,7 @@ export function TeamView() {
         {link && (
           <div className="space-y-3">
             {link.emailSent ? <Alert tone="ok" title="Davet e-postası gönderildi">Bağlantıyı ayrıca aşağıdan da paylaşabilirsiniz.</Alert> : <Alert tone="warn" title="E-posta servisi yapılandırılmamış">Davet e-postası gönderilemedi; bağlantıyı aşağıdan kopyalayıp kişiye iletin (7 gün geçerli).</Alert>}
-            <div className="break-all rounded-xl border border-line bg-surface2 p-3 font-mono text-[13px]">{link.link}</div>
+            <div className="break-all rounded-[4px] border border-line bg-surface2 p-3 font-mono text-[13px]">{link.link}</div>
             <CopyButton text={link.link} label="Bağlantıyı kopyala" />
           </div>
         )}
@@ -263,7 +263,7 @@ function InstallmentFeeCard({ merchant, onSaved }: { merchant: Merchant; onSaved
 
   return (
     <Card className="mt-6 max-w-3xl">
-      <h3 className="mb-1 flex items-center gap-2 text-sm font-bold"><Percent className="h-4 w-4 text-brand" /> Taksit farkını müşteriye yansıt</h3>
+      <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold"><Percent className="h-4 w-4 text-brand" /> Taksit farkını müşteriye yansıt</h3>
       <p className="mb-4 text-sm text-muted">
         Açtığınızda, hazır ödeme sayfasında taksitli ödeme seçildiğinde bankanızın tek çekim ile o taksit sayısı arasındaki komisyon oranı farkı otomatik olarak müşteriden tahsil edilir;
         siz sipariş tutarınızın tamamını almaya devam edersiniz. Farkın hesaplanabilmesi için sanal POS hesabınızda ilgili taksit sayısı için komisyon oranı tanımlı olmalıdır; tanımlı

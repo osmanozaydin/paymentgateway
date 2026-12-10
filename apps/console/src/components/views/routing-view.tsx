@@ -127,7 +127,7 @@ export function RoutingView() {
               <EmptyState icon={<GitBranch className="h-6 w-6" />} title="Henüz kural yok" desc="Kural tanımlamadıysanız ödemeler, sanal POS öncelik sırasına göre denenir. Hazır şablonlardan biriyle başlayabilirsiniz." />
               <div className="mt-2 grid gap-3 md:grid-cols-2">
                 {templates.map((t) => (
-                  <button key={t.title} onClick={() => (setPreset(t.rule), setEdit("new"))} className="rounded-xl border border-line p-4 text-left transition hover:border-brand hover:bg-brandsoft/40">
+                  <button key={t.title} onClick={() => (setPreset(t.rule), setEdit("new"))} className="rounded-[4px] border border-line p-4 text-left transition hover:border-ink hover:bg-surface2/60">
                     <div className="flex items-center gap-2 text-sm font-semibold">
                       <Wand2 className="h-4 w-4 text-brand" />
                       {t.title}
@@ -143,7 +143,7 @@ export function RoutingView() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold">{r.name}</h3>
+                    <h3 className="text-base font-semibold">{r.name}</h3>
                     <Badge tone="brand">Öncelik {r.priority}</Badge>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5 text-xs">{condChips(r.conditions, issuerOptions)}</div>
@@ -161,7 +161,7 @@ export function RoutingView() {
               <ol className="mt-4 space-y-1.5">
                 {r.steps.map((s, i) => (
                   <li key={i} className="flex items-center gap-3 text-sm">
-                    <span className="grid h-6 w-6 place-items-center rounded-full bg-brandsoft text-xs font-bold text-brand">{i + 1}</span>
+                    <span className="grid h-6 w-6 place-items-center rounded-full border border-linestrong font-mono text-[11.5px] font-medium">{i + 1}</span>
                     <span>
                       {STEP_LABELS[s.type]}
                       {s.type === "account" && <b> · {accs.find((a) => a.id === s.accountId)?.name ?? "silinmiş hesap"}</b>}
@@ -284,7 +284,7 @@ function RuleModal({ rule, preset, accounts, issuerOptions, onClose, onSaved }: 
         </div>
 
         <div>
-          <div className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Koşullar <span className="font-normal normal-case">(hiçbiri seçilmezse tüm ödemeler)</span></div>
+          <div className="mb-2 eyebrow">Koşullar <span className="font-normal normal-case">(hiçbiri seçilmezse tüm ödemeler)</span></div>
           <div className="space-y-3">
             <Field label="Kartı çıkaran banka">
               <ChipSelect options={issuerOptions} value={cond.issuers ?? []} onChange={(v) => setCond({ ...cond, issuers: v })} />
@@ -322,7 +322,7 @@ function RuleModal({ rule, preset, accounts, issuerOptions, onClose, onSaved }: 
 
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <div className="text-xs font-bold uppercase tracking-wide text-muted">Adımlar <span className="font-normal normal-case">(sırayla denenecek POS adayları)</span></div>
+            <div className="eyebrow">Adımlar <span className="font-normal normal-case">(sırayla denenecek POS adayları)</span></div>
             <Button variant="secondary" size="sm" onClick={() => setSteps([...steps, { type: "priority" }])}>
               <Plus className="h-3.5 w-3.5" /> Adım ekle
             </Button>
@@ -330,9 +330,9 @@ function RuleModal({ rule, preset, accounts, issuerOptions, onClose, onSaved }: 
           {errs.steps && <div className="mb-2 text-xs text-err">{errs.steps}</div>}
           <div className="space-y-2">
             {steps.map((s, i) => (
-              <div key={i} className="rounded-xl border border-line p-3">
+              <div key={i} className="rounded-[4px] border border-line p-3">
                 <div className="flex items-center gap-2">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brandsoft text-xs font-bold text-brand">{i + 1}</span>
+                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-linestrong font-mono text-[11.5px] font-medium">{i + 1}</span>
                   <Select value={s.type} onChange={(e) => upd(i, { type: e.target.value as Step["type"], accountId: undefined, accountIds: undefined })}>
                     {(Object.keys(STEP_LABELS) as Step["type"][]).map((t) => (
                       <option key={t} value={t}>
@@ -374,7 +374,7 @@ function RuleModal({ rule, preset, accounts, issuerOptions, onClose, onSaved }: 
           </div>
         </div>
 
-        <div className="rounded-xl bg-surface2 p-4">
+        <div className="rounded-[4px] bg-surface2 p-4">
           <Switch checked={fo.enabled} onChange={(v) => setFo({ ...fo, enabled: v })} label="Failover: teknik hata olursa sıradaki POS'u dene" />
           {fo.enabled && (
             <div className="mt-3 w-48">
@@ -419,7 +419,7 @@ function Simulator({ scope }: { scope: string }) {
 
   return (
     <Card className="h-fit xl:sticky xl:top-24">
-      <h3 className="text-sm font-bold">Yönlendirme simülatörü</h3>
+      <h3 className="text-sm font-semibold">Yönlendirme simülatörü</h3>
       <p className="mb-4 mt-1 text-xs text-muted">Bir kart ve tutar için ödemenin hangi POS&apos;a, hangi sırayla gideceğini ve komisyonu görün.</p>
       <div className="space-y-3">
         <Field label="Kart BIN (ilk 6-8 hane)">
@@ -486,7 +486,7 @@ function Simulator({ scope }: { scope: string }) {
           ) : (
             <ol className="space-y-2">
               {res.candidates.map((c, i) => (
-                <li key={c.accountId} className={`rounded-xl border p-3 text-sm ${i < res.maxAttempts ? "border-brand/40 bg-brandsoft/40" : "border-line opacity-60"}`}>
+                <li key={c.accountId} className={`rounded-[4px] border p-3 text-sm ${i < res.maxAttempts ? "border-brand/40 bg-brandsoft/40" : "border-line opacity-60"}`}>
                   <div className="flex items-center justify-between">
                     <span className="font-semibold">
                       {i + 1}. {c.accountName}

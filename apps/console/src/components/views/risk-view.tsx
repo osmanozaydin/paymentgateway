@@ -101,7 +101,7 @@ export function RiskView() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-bold">{r.name}</h3>
+                  <h3 className="text-base font-semibold">{r.name}</h3>
                   <Badge tone={r.action === "block" ? "err" : "brand"}>{ACTIONS[r.action]}</Badge>
                   <Badge>Öncelik {r.priority}</Badge>
                 </div>
@@ -139,7 +139,7 @@ function Templates({ onPick, compact }: { onPick: (r: Partial<Rule>) => void; co
   return (
     <div className="mt-2 grid gap-3 md:grid-cols-2">
       {TEMPLATES.map((t) => (
-        <button key={t.title} onClick={() => onPick(t.rule)} className="rounded-xl border border-line p-4 text-left transition hover:border-brand hover:bg-brandsoft/40">
+        <button key={t.title} onClick={() => onPick(t.rule)} className="rounded-[4px] border border-line p-4 text-left transition hover:border-ink hover:bg-surface2/60">
           <div className="flex items-center gap-2 text-sm font-semibold"><ShieldAlert className="h-4 w-4 text-brand" /> {t.title}</div>
           <div className="mt-1 text-xs text-muted">{t.desc}</div>
         </button>

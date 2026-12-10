@@ -85,11 +85,11 @@ export function MerchantFrame({ mid, children }: { mid: string; children: ReactN
   const seg = path.replace(prefix + base, "").split("/")[1] ?? "";
   return (
     <ScopeProvider scope={`/api/v1/admin/merchants/${mid}`} base={base}>
-      <div className="mb-2 text-sm"><Link href={prefix + "/merchants"} className="text-muted hover:text-ink">← Üye işyerleri</Link></div>
+      <div className="mb-3"><Link href={prefix + "/merchants"} className="eyebrow hover:text-ink">← Üye işyerleri</Link></div>
       {error && <ErrorBox error={error} />}
       {m && (
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <h1 className="text-[22px] font-bold tracking-tight">{m.name}</h1>
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <h1 className="display text-[34px] leading-[1.1]">{m.name}</h1>
           <Badge tone={M_STATUS[m.status][1]}>{M_STATUS[m.status][0]}</Badge>
           {m.liveEnabled ? <Badge tone="ok">Canlı mod açık</Badge> : <Badge>Canlı mod kapalı</Badge>}
         </div>
@@ -128,12 +128,12 @@ export function MerchantOverview({ mid }: { mid: string }) {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
-        <h3 className="mb-3 text-sm font-bold">Firma bilgileri</h3>
+        <h3 className="mb-3 text-sm font-semibold">Firma bilgileri</h3>
         <KV items={[["Görünen ad", m.name], ["Ticari unvan", m.legalName || "—"], ["Vergi dairesi", m.taxOffice || "—"], ["Vergi no / TCKN", m.taxNumber || "—"], ["E-posta", m.email || "—"], ["Telefon", m.phone || "—"], ["Web sitesi", m.website || "—"], ["Kayıt", dt(m.createdAt)], ["Üye işyeri no", <Code key="i">{m.id}</Code>], ["SSO hesap no", <Code key="t">{m.tenantId}</Code>]]} />
       </Card>
       <div className="space-y-4">
         <Card>
-          <h3 className="mb-3 text-sm font-bold">Hesap durumu</h3>
+          <h3 className="mb-3 text-sm font-semibold">Hesap durumu</h3>
           <div className="flex flex-wrap gap-2">
             {m.status !== "active" && <Button loading={busy === "Onayla"} onClick={() => setStatus("active", true, "Onayla")}><ShieldCheck className="h-4 w-4" /> Onayla ve canlı modu aç</Button>}
             {m.status === "active" && !m.liveEnabled && <Button loading={busy === "Canlı modu aç"} onClick={() => setStatus("active", true, "Canlı modu aç")}>Canlı modu aç</Button>}
@@ -144,11 +144,11 @@ export function MerchantOverview({ mid }: { mid: string }) {
           <p className="mt-3 text-xs text-muted">Askıya alınan hesabın API anahtarları ve ödeme alma işlemleri hemen durdurulur.</p>
         </Card>
         <Card>
-          <h3 className="mb-3 text-sm font-bold">Son 30 gün</h3>
+          <h3 className="mb-3 text-sm font-semibold">Son 30 gün</h3>
           {rep.data ? <KV items={[["İşlem", rep.data.summary.count], ["Başarı oranı", `%${rep.data.summary.successRate.toFixed(1)}`], ["Brüt ciro", money(rep.data.summary.grossVolume)], ["Komisyon", money(rep.data.summary.commission)]]} /> : <Loading />}
         </Card>
         <Card>
-          <h3 className="mb-3 text-sm font-bold">Ekip</h3>
+          <h3 className="mb-3 text-sm font-semibold">Ekip</h3>
           {members.data?.data.map((u) => <div key={u.userId} className="flex items-center justify-between border-b border-line py-2 text-sm last:border-0"><div><div className="font-semibold">{u.name || u.email}</div><div className="text-xs text-muted">{u.email}</div></div><div className="flex gap-1.5"><Badge tone="brand">{u.role}</Badge>{u.mfaEnabled && <Badge tone="ok">MFA</Badge>}</div></div>)}
           {members.data && members.data.data.length === 0 && <div className="text-sm text-muted">Üye yok</div>}
         </Card>
@@ -267,7 +267,7 @@ export function UsersView() {
         </Modal>
       )}
       <Modal open={!!temp} onClose={() => setTemp(null)} title="Geçici parola" footer={<Button onClick={() => setTemp(null)}>Tamam</Button>}>
-        {temp && <div className="space-y-3"><Alert tone="warn" title="Yalnızca şimdi görüntülenir">Kullanıcı ilk girişte parolayı değiştirmek zorundadır.</Alert><div className="text-sm">{temp.email}</div><div className="rounded-xl border border-line bg-surface2 p-3 font-mono text-sm">{temp.password}</div></div>}
+        {temp && <div className="space-y-3"><Alert tone="warn" title="Yalnızca şimdi görüntülenir">Kullanıcı ilk girişte parolayı değiştirmek zorundadır.</Alert><div className="text-sm">{temp.email}</div><div className="rounded-[4px] border border-line bg-surface2 p-3 font-mono text-sm">{temp.password}</div></div>}
       </Modal>
     </div>
   );
@@ -276,10 +276,10 @@ export function UsersView() {
 function RoleChecks({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   return (
     <div>
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Platform rolleri</div>
+      <div className="mb-2 eyebrow">Platform rolleri</div>
       <div className="space-y-2">
         {PLATFORM_ROLES.map(([k, l, d]) => (
-          <label key={k} className={cn("flex cursor-pointer items-start gap-3 rounded-xl border p-3", value.includes(k) ? "border-brand bg-brandsoft/40" : "border-line")}>
+          <label key={k} className={cn("flex cursor-pointer items-start gap-3 rounded-[4px] border p-3", value.includes(k) ? "border-ink bg-surface2" : "border-line")}>
             <input type="checkbox" className="mt-1 accent-[var(--brand)]" checked={value.includes(k)} onChange={(e) => onChange(e.target.checked ? [...value, k] : value.filter((x) => x !== k))} />
             <span><span className="text-sm font-semibold">{l}</span><span className="block text-xs text-muted">{d}</span></span>
           </label>
@@ -299,7 +299,7 @@ export function ProvidersView() {
     <div>
       <PageHeader title="Sağlayıcı Kataloğu" desc="Platformun bağlanabildiği tüm banka ve ödeme kuruluşları ile desteklenen işlem türleri." />
       <div className="mb-4 flex gap-2">
-        {[["all", "Tümü"], ["bank", "Bankalar"], ["participation", "Katılım"], ["psp", "Ödeme Kuruluşları"], ["intl", "Uluslararası"]].map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", tab === k ? "border-brand bg-brandsoft text-brand" : "border-line text-muted")}>{l}</button>)}
+        {[["all", "Tümü"], ["bank", "Bankalar"], ["participation", "Katılım"], ["psp", "Ödeme Kuruluşları"], ["intl", "Uluslararası"]].map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cn("rounded-[3px] border px-2.5 py-1 text-[12.5px] font-medium transition-colors", tab === k ? "border-ink bg-ink text-bg" : "border-line text-muted hover:border-ink hover:text-ink")}>{l}</button>)}
         <span className="ml-auto text-sm text-muted">{list.length} sağlayıcı</span>
       </div>
       {isLoading && <Loading />}
@@ -360,11 +360,11 @@ export function BinsView() {
       <PageHeader title="BIN Veritabanı" desc="Kartın hangi bankaya ait olduğunu, türünü (kredi/banka) ve markasını çözen veri. Yönlendirme ve komisyon hesabı bu veriye dayanır." />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <div className="text-xs font-semibold uppercase text-muted">Kayıtlı BIN</div>
-          <div className="mt-1 text-3xl font-bold">{stats.data ? stats.data.total.toLocaleString("tr-TR") : "…"}</div>
+          <div className="eyebrow">Kayıtlı BIN</div>
+          <div className="mt-1 font-mono text-[28px] font-medium tabular-nums">{stats.data ? stats.data.total.toLocaleString("tr-TR") : "…"}</div>
           <p className="mt-2 text-sm text-muted">Başlangıç verisi açık kaynak Türkiye BIN listesidir ve eksik olabilir. Daha doğru yönlendirme için bankalardan/BKM&apos;den aldığınız güncel BIN listesini CSV olarak yükleyin.</p>
           <div className="mt-4">
-            <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold hover:bg-surface2">
+            <label className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-[4px] border border-linestrong px-4 text-sm font-semibold transition-colors hover:bg-ink hover:text-bg">
               <Upload className="h-4 w-4" /> {busy ? "Yükleniyor..." : "CSV içe aktar"}
               <input type="file" accept=".csv,text/csv" className="hidden" disabled={busy} onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
             </label>
@@ -372,9 +372,9 @@ export function BinsView() {
           <p className="mt-3 text-xs text-muted">Sütunlar: <Code>bin</Code>, <Code>brand</Code>, <Code>type</Code> (credit/debit/prepaid), <Code>issuer</Code>; opsiyonel <Code>family</Code>, <Code>country</Code>, <Code>issuer_key</Code>. BIN 6–8 hane olabilir.</p>
         </Card>
         <Card>
-          <h3 className="mb-3 text-sm font-bold">BIN sorgula</h3>
+          <h3 className="mb-3 text-sm font-semibold">BIN sorgula</h3>
           <div className="flex gap-2"><Input inputMode="numeric" maxLength={8} placeholder="540667" value={bin} onChange={(e) => setBin(e.target.value)} /><Button onClick={lookup}>Sorgula</Button></div>
-          {info && <pre className="scroll-thin mt-4 overflow-auto rounded-xl bg-surface2 p-3 text-xs">{JSON.stringify(info, null, 2)}</pre>}
+          {info && <pre className="scroll-thin mt-4 overflow-auto rounded-[4px] bg-surface2 p-3 text-xs">{JSON.stringify(info, null, 2)}</pre>}
         </Card>
       </div>
     </div>
@@ -441,12 +441,12 @@ export function SystemView() {
     <div>
       <PageHeader title="Sistem" desc="Servis durumu, oturum güvenliği ve son kimlik doğrulama olayları." />
       <div className="mb-6 grid gap-4 md:grid-cols-3">
-        <Card><div className="text-xs font-semibold uppercase text-muted">API</div><div className="mt-1 flex items-center gap-2 text-lg font-bold">{health.data?.status === "ok" ? <Badge tone="ok">Çalışıyor</Badge> : health.error ? <Badge tone="err">Erişilemiyor</Badge> : "…"}</div></Card>
-        <Card><div className="text-xs font-semibold uppercase text-muted">Bağlı sağlayıcı</div><div className="mt-1 text-2xl font-bold">{health.data?.providers ?? "…"}</div></Card>
-        <Card><div className="text-xs font-semibold uppercase text-muted">SSO imzalama anahtarı</div><div className="mt-2"><Button variant="secondary" size="sm" loading={busy} onClick={rotate}>Anahtarı yenile</Button></div></Card>
+        <Card><div className="eyebrow">API</div><div className="mt-1 flex items-center gap-2 text-lg font-semibold">{health.data?.status === "ok" ? <Badge tone="ok">Çalışıyor</Badge> : health.error ? <Badge tone="err">Erişilemiyor</Badge> : "…"}</div></Card>
+        <Card><div className="eyebrow">Bağlı sağlayıcı</div><div className="mt-1 font-mono text-[22px] font-medium tabular-nums">{health.data?.providers ?? "…"}</div></Card>
+        <Card><div className="eyebrow">SSO imzalama anahtarı</div><div className="mt-2"><Button variant="secondary" size="sm" loading={busy} onClick={rotate}>Anahtarı yenile</Button></div></Card>
       </div>
       <Card pad={false} className="overflow-hidden">
-        <div className="px-5 py-4 text-sm font-bold">Son kimlik doğrulama olayları</div>
+        <div className="px-5 py-4 text-sm font-semibold">Son kimlik doğrulama olayları</div>
         <Table>
           <thead><tr><Th>Zaman</Th><Th>Olay</Th><Th>Kullanıcı</Th><Th>IP</Th></tr></thead>
           <tbody>{events.data?.data.map((e) => <tr key={e.id}><Td className="whitespace-nowrap text-muted">{dt(e.createdAt, true)}</Td><Td><Badge tone={e.event.includes("fail") || e.event.includes("block") ? "err" : e.event.includes("ok") ? "ok" : "neutral"}>{e.event}</Badge></Td><Td className="text-xs text-muted">{e.userId || "—"}</Td><Td className="text-xs text-muted">{e.ip || "—"}</Td></tr>)}</tbody>

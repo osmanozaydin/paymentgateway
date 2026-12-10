@@ -1,44 +1,54 @@
 @import "tailwindcss";
 
+/*
+ * Panel tasarımı sitenin diliyle aynıdır: kâğıt zemin, mürekkep metin, tek vurgu rengi (koyu yeşil).
+ * Gölge ve gradyan yok; ayrım çizgilerle ve boşlukla kurulur. Köşeler küçük.
+ */
 :root {
-  --bg: #f5f6fa;
-  --surface: #ffffff;
-  --surface-2: #f8fafc;
-  --line: #e4e7ee;
-  --ink: #0f172a;
-  --muted: #64748b;
-  --brand: #4f46e5;
-  --brand-2: #7c3aed;
-  --brand-soft: #eef2ff;
-  --ok: #059669;
-  --ok-soft: #ecfdf5;
-  --warn: #d97706;
-  --warn-soft: #fffbeb;
-  --err: #dc2626;
-  --err-soft: #fef2f2;
-  --info: #0284c7;
-  --info-soft: #f0f9ff;
+  --bg: #f4f2ec;
+  --surface: #fbfaf6;
+  --surface-2: #ebe8df;
+  --line: #d6d1c4;
+  --line-strong: #1c1b17;
+  --ink: #1c1b17;
+  --muted: #5d594f;
+  --brand: #145c45;
+  --brand-2: #0e4635;
+  --brand-soft: #dde9e2;
+  --signal: #d2552f;
+  --ok: #1f7a4d;
+  --ok-soft: #e1efe5;
+  --warn: #9a5b0b;
+  --warn-soft: #f6ead2;
+  --err: #b4321f;
+  --err-soft: #f6e0da;
+  --info: #2f5d7c;
+  --info-soft: #dfe8ee;
+  --on-brand: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b1020;
-    --surface: #121a2e;
-    --surface-2: #0f1628;
-    --line: #232d47;
-    --ink: #e6ebf7;
-    --muted: #8b97b5;
-    --brand: #818cf8;
-    --brand-2: #a78bfa;
-    --brand-soft: #1e2350;
-    --ok: #34d399;
-    --ok-soft: #062e22;
-    --warn: #fbbf24;
-    --warn-soft: #33260a;
-    --err: #f87171;
-    --err-soft: #3a1414;
-    --info: #38bdf8;
-    --info-soft: #0b2a3d;
+    --bg: #151411;
+    --surface: #1c1b17;
+    --surface-2: #24221d;
+    --line: #37342d;
+    --line-strong: #ece8dc;
+    --ink: #ece8dc;
+    --muted: #a39e92;
+    --brand: #6fc2a0;
+    --brand-2: #8fd3b6;
+    --brand-soft: #1d3329;
+    --signal: #ee7a55;
+    --ok: #6fc2a0;
+    --ok-soft: #1d3329;
+    --warn: #e0a447;
+    --warn-soft: #33270f;
+    --err: #ef7d6a;
+    --err-soft: #3a1d17;
+    --info: #8db8d6;
+    --info-soft: #1b2a35;
+    --on-brand: #151411;
   }
 }
 
@@ -47,11 +57,14 @@
   --color-surface: var(--surface);
   --color-surface2: var(--surface-2);
   --color-line: var(--line);
+  --color-linestrong: var(--line-strong);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-brand: var(--brand);
   --color-brand2: var(--brand-2);
   --color-brandsoft: var(--brand-soft);
+  --color-onbrand: var(--on-brand);
+  --color-signal: var(--signal);
   --color-ok: var(--ok);
   --color-oksoft: var(--ok-soft);
   --color-warn: var(--warn);
@@ -60,8 +73,9 @@
   --color-errsoft: var(--err-soft);
   --color-info: var(--info);
   --color-infosoft: var(--info-soft);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: var(--font-text), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: var(--font-serif), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-code), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 html,
@@ -69,6 +83,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased;
 }
 
@@ -77,7 +92,8 @@ body {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--brand) 30%, transparent);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 input,
@@ -86,24 +102,33 @@ textarea {
   color: var(--ink);
 }
 
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+/* Bölüm etiketi: küçük, büyük harf, eş aralıklı. */
+.eyebrow {
+  font: 500 11.5px/1 var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .scroll-thin::-webkit-scrollbar {
   height: 8px;
   width: 8px;
 }
 .scroll-thin::-webkit-scrollbar-thumb {
   background: var(--line);
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
-@keyframes pgw-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @keyframes pgw-fade {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -111,5 +136,10 @@ textarea {
   }
 }
 .fade-in {
-  animation: pgw-fade 0.18s ease-out;
+  animation: pgw-fade 0.16s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fade-in {
+    animation: none;
+  }
 }

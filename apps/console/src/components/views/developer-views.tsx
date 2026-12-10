@@ -118,7 +118,7 @@ export function KeysView() {
             <Alert tone="warn" title="Bu anahtarı yalnızca şimdi görebilirsiniz">
               Güvenli bir yere kaydedin. Kaybederseniz yeni anahtar oluşturmanız gerekir.
             </Alert>
-            <div className="rounded-xl border border-line bg-surface2 p-3">
+            <div className="rounded-[4px] border border-line bg-surface2 p-3">
               <div className="mb-2 text-xs text-muted">{created.name} · {created.mode === "live" ? "Canlı" : "Test"}</div>
               <div className="break-all font-mono text-sm">{created.secret}</div>
             </div>
@@ -215,7 +215,7 @@ export function WebhooksView() {
         ))}
       </Card>
 
-      <h3 className="mb-3 text-sm font-bold">Son teslimatlar</h3>
+      <h3 className="mb-3 text-sm font-semibold">Son teslimatlar</h3>
       <Card pad={false} className="overflow-hidden">
         {dels.data && dels.data.data.length === 0 && <div className="p-8 text-center text-sm text-muted">Henüz teslimat yok</div>}
         {dels.data && dels.data.data.length > 0 && (
@@ -252,7 +252,7 @@ export function WebhooksView() {
             <div className="flex flex-wrap gap-1.5">
               {(eps.data?.eventTypes ?? []).filter((t) => t !== "webhook.test").map((t) => {
                 const on = f.events.includes(t);
-                return <button key={t} type="button" onClick={() => setF({ ...f, events: on ? f.events.filter((x) => x !== t) : [...f.events, t] })} className={cn("rounded-full border px-3 py-1 text-xs font-semibold", on ? "border-brand bg-brandsoft text-brand" : "border-line text-muted")}>{t}</button>;
+                return <button key={t} type="button" onClick={() => setF({ ...f, events: on ? f.events.filter((x) => x !== t) : [...f.events, t] })} className={cn("rounded-[3px] border px-2.5 py-1 text-[12.5px] font-medium transition-colors", on ? "border-ink bg-ink text-bg" : "border-line text-muted hover:border-ink hover:text-ink")}>{t}</button>;
               })}
             </div>
           </Field>
@@ -260,7 +260,7 @@ export function WebhooksView() {
       </Modal>
       <Modal open={!!secret} onClose={() => setSecret(null)} title="İmza sırrı" footer={<Button onClick={() => setSecret(null)}>Kaydettim</Button>}>
         <Alert tone="warn" title="Bu sırrı yalnızca şimdi görebilirsiniz">Gelen webhook isteklerinin imzasını doğrulamak için kullanılır (dokümantasyona bakın).</Alert>
-        <div className="mt-3 break-all rounded-xl border border-line bg-surface2 p-3 font-mono text-sm">{secret}</div>
+        <div className="mt-3 break-all rounded-[4px] border border-line bg-surface2 p-3 font-mono text-sm">{secret}</div>
         <div className="mt-3"><CopyButton text={secret ?? ""} /></div>
       </Modal>
     </div>
@@ -338,11 +338,11 @@ export function LinksView() {
           {made.map((s) => (
             <Card key={s.id}>
               <div className="flex items-center justify-between">
-                <div className="text-lg font-bold">{money(s.amount, s.currency)}</div>
+                <div className="text-lg font-semibold">{money(s.amount, s.currency)}</div>
                 <Badge tone="info">{dt(s.expiresAt)} tarihine kadar</Badge>
               </div>
-              <div className="mt-2 break-all rounded-xl border border-line bg-surface2 p-3 font-mono text-[13px]">{s.url}</div>
-              <div className="mt-3 flex gap-2"><CopyButton text={s.url} label="Linki kopyala" /><a className="inline-flex h-8 items-center rounded-xl border border-line px-3 text-[13px] font-semibold hover:bg-surface2" href={s.url} target="_blank" rel="noreferrer">Önizle</a></div>
+              <div className="mt-2 break-all rounded-[4px] border border-line bg-surface2 p-3 font-mono text-[13px]">{s.url}</div>
+              <div className="mt-3 flex gap-2"><CopyButton text={s.url} label="Linki kopyala" /><a className="inline-flex h-8 items-center rounded-[4px] border border-linestrong px-3 text-[13px] font-semibold transition-colors hover:bg-ink hover:text-bg" href={s.url} target="_blank" rel="noreferrer">Önizle</a></div>
             </Card>
           ))}
         </div>

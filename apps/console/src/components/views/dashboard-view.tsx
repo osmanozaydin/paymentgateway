@@ -27,7 +27,7 @@ export function BreakdownCard({ title, rows, labels, metric = "volume" }: { titl
   const max = Math.max(1, ...rows.map((r) => r[metric]));
   return (
     <Card>
-      <h3 className="mb-2 text-sm font-bold">{title}</h3>
+      <h3 className="mb-2 text-sm font-semibold">{title}</h3>
       {rows.length === 0 ? (
         <div className="py-6 text-center text-sm text-muted">Veri yok</div>
       ) : (
@@ -78,8 +78,8 @@ export function DashboardView({ admin }: { admin?: boolean }) {
       {!admin && <UsageCard />}
 
       {showOnboarding && (
-        <Card className="mb-6 !bg-gradient-to-br from-brandsoft to-surface">
-          <h3 className="text-base font-bold">Başlarken</h3>
+        <Card className="mb-6 border-linestrong">
+          <h3 className="text-base font-semibold">Başlarken</h3>
           <p className="mt-1 text-sm text-muted">Ödeme almaya başlamak için şu adımları tamamlayın.</p>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
             <Step done={(accounts.data?.data.length ?? 0) > 0} icon={<CreditCard className="h-4 w-4" />} title="Sanal POS tanımlayın" desc="Bankanızın veya ödeme kuruluşunuzun üye işyeri bilgilerini girin." to={href("/accounts")} />
@@ -104,7 +104,7 @@ export function DashboardView({ admin }: { admin?: boolean }) {
 
           <Card>
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-bold">Günlük ciro</h3>
+              <h3 className="text-sm font-semibold">Günlük ciro</h3>
               <span className="text-xs text-muted">{data.daily.length} gün</span>
             </div>
             {data.daily.length === 0 ? <div className="py-10 text-center text-sm text-muted">Bu dönemde işlem yok</div> : <BarChart data={data.daily.map((d) => ({ label: d.day.slice(5), value: d.volume }))} format={(v) => money(v)} />}
@@ -123,7 +123,7 @@ export function DashboardView({ admin }: { admin?: boolean }) {
 
       <Card pad={false} className="mt-6 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4">
-          <h3 className="text-sm font-bold">Son işlemler</h3>
+          <h3 className="text-sm font-semibold">Son işlemler</h3>
           <Link href={href("/payments")} className="text-sm font-semibold text-brand">
             Tümünü gör →
           </Link>
@@ -167,7 +167,7 @@ export function DashboardView({ admin }: { admin?: boolean }) {
 
 function Step({ done, icon, title, desc, to }: { done: boolean; icon: React.ReactNode; title: string; desc: string; to: string }) {
   return (
-    <Link href={to} className="flex gap-3 rounded-xl border border-line bg-surface p-4 transition hover:border-brand">
+    <Link href={to} className="flex gap-3 rounded-[4px] border border-line bg-surface p-4 transition-colors hover:border-ink">
       <div className={done ? "text-ok" : "text-muted"}>{done ? <CheckCircle2 className="h-5 w-5" /> : <Circle className="h-5 w-5" />}</div>
       <div>
         <div className="flex items-center gap-1.5 text-sm font-semibold">

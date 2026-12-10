@@ -180,7 +180,7 @@ function AddAccountModal({ open, onClose, onCreated }: { open: boolean; onClose:
               <Input className="!pl-9" placeholder="Banka veya ödeme kuruluşu ara..." value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
             </div>
             {[["all", "Tümü"], ["bank", "Bankalar"], ["participation", "Katılım"], ["psp", "Ödeme Kuruluşları"], ["intl", "Uluslararası"]].map(([k, l]) => (
-              <button key={k} onClick={() => setTab(k)} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", tab === k ? "border-brand bg-brandsoft text-brand" : "border-line text-muted hover:bg-surface2")}>
+              <button key={k} onClick={() => setTab(k)} className={cn("rounded-[3px] border px-2.5 py-1 text-[12.5px] font-medium transition-colors", tab === k ? "border-ink bg-ink text-bg" : "border-line text-muted hover:border-ink hover:text-ink")}>
                 {l}
               </button>
             ))}
@@ -188,7 +188,7 @@ function AddAccountModal({ open, onClose, onCreated }: { open: boolean; onClose:
           {providers.isLoading && <Loading />}
           <div className="grid gap-2.5 sm:grid-cols-2">
             {list.map((p) => (
-              <button key={p.code} onClick={() => choose(p)} className="flex items-start gap-3 rounded-xl border border-line p-3 text-left transition hover:border-brand hover:bg-brandsoft/40">
+              <button key={p.code} onClick={() => choose(p)} className="flex items-start gap-3 rounded-[4px] border border-line p-3 text-left transition hover:border-ink hover:bg-surface2/60">
                 <ProviderAvatar name={p.name} color={p.color} />
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold">{p.name}</div>
@@ -224,7 +224,7 @@ function AddAccountModal({ open, onClose, onCreated }: { open: boolean; onClose:
             </Field>
           </div>
           <div>
-            <div className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Üye işyeri bilgileri</div>
+            <div className="mb-2 eyebrow">Üye işyeri bilgileri</div>
             <div className="grid gap-4 sm:grid-cols-2">
               {picked.credentialFields.map((c) => (
                 <Field key={c.key} label={c.label + (c.required ? " *" : "")} hint={c.help} error={errs["credentials." + c.key]} className={c.type === "text" && c.key.toLowerCase().includes("url") ? "sm:col-span-2" : ""}>
@@ -245,7 +245,7 @@ function AddAccountModal({ open, onClose, onCreated }: { open: boolean; onClose:
             <p className="mt-2 text-xs text-muted">Kimlik bilgileriniz AES-256 ile şifrelenerek saklanır; panelde bir daha görüntülenmez.</p>
           </div>
           <div>
-            <div className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Yönlendirme ayarları</div>
+            <div className="mb-2 eyebrow">Yönlendirme ayarları</div>
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="Öncelik" hint="Küçük değer önce denenir">
                 <Input type="number" value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })} />
@@ -318,7 +318,7 @@ export function AccountDetail({ id, initialTab }: { id: string; initialTab?: str
   return (
     <div>
       <div className="mb-4 text-sm">
-        <Link href={href("/accounts")} className="text-muted hover:text-ink">
+        <Link href={href("/accounts")} className="eyebrow hover:text-ink">
           ← Sanal POS Tanımları
         </Link>
       </div>
@@ -356,7 +356,7 @@ export function AccountDetail({ id, initialTab }: { id: string; initialTab?: str
       {tab === "commissions" && <CommissionEditor accountId={id} maxInstallment={def?.maxInstallment ?? 12} onSaved={() => mutate()} />}
       {tab === "capabilities" && (
         <Card>
-          <h3 className="mb-3 text-sm font-bold">{a.providerName} — desteklenen işlemler</h3>
+          <h3 className="mb-3 text-sm font-semibold">{a.providerName} — desteklenen işlemler</h3>
           <CapabilityGrid caps={a.capabilities} />
           {def?.notes && def.notes.length > 0 && (
             <div className="mt-4 space-y-1 border-t border-line pt-3 text-sm text-muted">
@@ -421,7 +421,7 @@ function GeneralTab({ a, def, onSaved }: { a: Account; def: ProviderDef; onSaved
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
-        <h3 className="mb-4 text-sm font-bold">Üye işyeri bilgileri</h3>
+        <h3 className="mb-4 text-sm font-semibold">Üye işyeri bilgileri</h3>
         <div className="space-y-4">
           {def.credentialFields.map((c) => (
             <Field key={c.key} label={c.label + (c.required ? " *" : "")} hint={c.secret ? "Değiştirmek için yeni değer girin; boş bırakırsanız mevcut değer korunur." : c.help} error={errs["credentials." + c.key]}>
@@ -441,7 +441,7 @@ function GeneralTab({ a, def, onSaved }: { a: Account; def: ProviderDef; onSaved
         </div>
       </Card>
       <Card>
-        <h3 className="mb-4 text-sm font-bold">Yönlendirme ve limitler</h3>
+        <h3 className="mb-4 text-sm font-semibold">Yönlendirme ve limitler</h3>
         <div className="space-y-4">
           <Field label="Hesap adı" error={errs.name}>
             <Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />

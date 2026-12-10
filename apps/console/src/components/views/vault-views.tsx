@@ -271,11 +271,11 @@ function RecurringModal({ id, onClose, onChanged }: { id: string; onClose: () =>
             ]}
           />
           <div>
-            <h3 className="mb-2 text-sm font-bold">Denemeler</h3>
+            <h3 className="mb-2 text-sm font-semibold">Denemeler</h3>
             {!p.runs || p.runs.length === 0 ? (
               <p className="text-sm text-muted">Henüz tahsilat denemesi yok.</p>
             ) : (
-              <div className="overflow-hidden rounded-xl border border-line">
+              <div className="overflow-hidden rounded-[4px] border border-line">
                 <Table>
                   <thead><tr><Th>Tarih</Th><Th>Dönem</Th><Th>Sonuç</Th><Th>Tutar</Th><Th /></tr></thead>
                   <tbody>

@@ -19,7 +19,7 @@ export function AgreementBody({ text }: { text: string }) {
     <div className="space-y-3 text-[13.5px] leading-relaxed text-ink/90">
       {blocks.map((b, i) => {
         const t = b.trim();
-        if (t.startsWith("## ")) return <h3 key={i} className="pt-2 text-sm font-bold text-ink">{t.slice(3)}</h3>;
+        if (t.startsWith("## ")) return <h3 key={i} className="pt-2 text-sm font-semibold text-ink">{t.slice(3)}</h3>;
         const lines = t.split("\n");
         if (lines.every((l) => l.startsWith("- "))) {
           return <ul key={i} className="list-disc space-y-1 pl-5">{lines.map((l, j) => <li key={j}>{l.slice(2)}</li>)}</ul>;
@@ -42,7 +42,7 @@ function UsageBar({ used, limit }: { used: number; limit: number | null }) {
         <span className="font-semibold">{num(used)} / {num(limit)} <span className="font-normal text-muted">canlı işlem (bugün)</span></span>
         <span className="text-xs text-muted">%{Math.round(ratio * 100)}</span>
       </div>
-      <div className="h-2 rounded-full bg-surface2"><div className={cn("h-2 rounded-full transition-all", tone)} style={{ width: `${Math.max(ratio * 100, used > 0 ? 2 : 0)}%` }} /></div>
+      <div className="h-2 rounded-[2px] bg-surface2"><div className={cn("h-2 rounded-[2px] transition-all", tone)} style={{ width: `${Math.max(ratio * 100, used > 0 ? 2 : 0)}%` }} /></div>
     </div>
   );
 }
@@ -59,8 +59,8 @@ export function UsageCard() {
     <Card className="mb-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <div className="text-xs font-semibold uppercase tracking-wide text-muted">Abonelik paketi</div>
-          <div className="mt-1 flex items-center gap-2 text-lg font-bold"><Package className="h-5 w-5 text-brand" /> {plan.name}<span className="text-sm font-medium text-muted">· {limitText(plan.dailyLimit)}</span></div>
+          <div className="eyebrow">Abonelik paketi</div>
+          <div className="mt-1 flex items-center gap-2 text-lg font-semibold"><Package className="h-5 w-5 text-brand" /> {plan.name}<span className="text-sm font-medium text-muted">· {limitText(plan.dailyLimit)}</span></div>
         </div>
         <div className="w-full max-w-md flex-1"><UsageBar used={usage.used} limit={usage.limit} /></div>
         <Link href={href("/subscription")} className="text-sm font-semibold text-brand">{full || plan.dailyLimit !== null ? "Paketi yükselt →" : "Aboneliği yönet →"}</Link>
@@ -131,8 +131,8 @@ export function SubscriptionView() {
         <Card>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <div className="text-xs font-semibold uppercase tracking-wide text-muted">Geçerli paket</div>
-              <div className="mt-1 flex items-center gap-2 text-2xl font-bold tracking-tight">{plan.name}{!plan.active && <Badge>Özel paket</Badge>}</div>
+              <div className="eyebrow">Geçerli paket</div>
+              <div className="mt-1.5 flex items-center gap-2 text-[20px] font-semibold">{plan.name}{!plan.active && <Badge>Özel paket</Badge>}</div>
               <div className="mt-1 text-sm text-muted">{limitText(plan.dailyLimit)} · {plan.priceMonthly === 0 ? "Ücretsiz" : `${money(subscription?.priceMonthly ?? plan.priceMonthly)} + KDV / ay`}</div>
             </div>
             {subscription ? (
@@ -152,7 +152,7 @@ export function SubscriptionView() {
         </Card>
         {admin ? (
           <Card>
-            <h3 className="mb-3 text-sm font-bold">Paket ata</h3>
+            <h3 className="mb-3 text-sm font-semibold">Paket ata</h3>
             <p className="mb-4 text-xs text-muted">Pasif (sitede görünmeyen) özel paketler de atanabilir. Bu işlem üye işyerinden sözleşme onayı almaz; ayrıca imzalanan sözleşmeyi notta belirtin.</p>
             <div className="space-y-3">
               <Field label="Paket">
@@ -167,7 +167,7 @@ export function SubscriptionView() {
           </Card>
         ) : (
           <Card>
-            <h3 className="mb-2 text-sm font-bold">Nasıl çalışır?</h3>
+            <h3 className="mb-2 text-sm font-semibold">Nasıl çalışır?</h3>
             <ul className="space-y-2 text-sm text-muted">
               {[
                 ...(auto
@@ -189,16 +189,16 @@ export function SubscriptionView() {
 
       {!admin && (
         <>
-          <h2 className="mb-3 mt-8 text-base font-bold">Paketler</h2>
+          <h2 className="mb-3 mt-8 text-base font-semibold">Paketler</h2>
           {catalog.error && <ErrorBox error={catalog.error} />}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
             {catalog.data?.data.map((p) => {
               const current = p.code === plan.code;
               return (
-                <div key={p.code} className={cn("relative flex flex-col rounded-2xl border bg-surface p-5", p.highlighted ? "border-brand shadow-lg shadow-brand/10" : "border-line", current && "ring-2 ring-ok/40")}>
-                  {p.highlighted && <span className="absolute -top-2.5 left-5 inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-bold text-white"><Sparkles className="h-3 w-3" /> Önerilen</span>}
-                  <div className="text-sm font-bold">{p.name}</div>
-                  <div className="mt-2 whitespace-nowrap text-2xl font-extrabold tracking-tight">{p.priceMonthly === 0 ? "0 ₺" : money(p.priceMonthly).replace(",00", "")}</div>
+                <div key={p.code} className={cn("relative flex flex-col rounded-[6px] border bg-surface p-5", p.highlighted ? "border-brand" : "border-line", current && "ring-2 ring-ok/40")}>
+                  {p.highlighted && <span className="absolute -top-2.5 left-5 inline-flex items-center gap-1 rounded-[3px] bg-ink px-2 py-0.5 font-mono text-[10.5px] font-medium uppercase tracking-wider text-bg"><Sparkles className="h-3 w-3" /> Önerilen</span>}
+                  <div className="text-sm font-semibold">{p.name}</div>
+                  <div className="mt-2 whitespace-nowrap display text-[34px] leading-none">{p.priceMonthly === 0 ? "0 ₺" : money(p.priceMonthly).replace(",00", "")}</div>
                   <div className="text-xs text-muted">{p.priceMonthly === 0 ? "süresiz ücretsiz" : "aylık + KDV"}</div>
                   <div className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-brand">{p.dailyLimit === null && <InfinityIcon className="h-4 w-4" />}{limitText(p.dailyLimit)}</div>
                   {p.description && <p className="mt-2 text-xs text-muted">{p.description}</p>}
@@ -213,7 +213,7 @@ export function SubscriptionView() {
         </>
       )}
 
-      <h2 className="mb-3 mt-8 text-base font-bold">Paket geçmişi ve sözleşme onayları</h2>
+      <h2 className="mb-3 mt-8 text-base font-semibold">Paket geçmişi ve sözleşme onayları</h2>
       <Card pad={false} className="overflow-hidden">
         {data.changes.length === 0 ? (
           <EmptyState icon={<FileText className="h-6 w-6" />} title="Henüz paket değişikliği yok" desc="Varsayılan paketi kullanıyorsunuz. Paket değiştirdiğinizde onayladığınız sözleşme burada saklanır." />
@@ -275,9 +275,9 @@ function BillingPanel({ state, subscription, plan, admin }: { state: BillingStat
       )}
       <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
         <Card>
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-bold"><CreditCard className="h-4 w-4 text-brand" /> Ödeme yöntemi</h3>
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><CreditCard className="h-4 w-4 text-brand" /> Ödeme yöntemi</h3>
           {state.card ? (
-            <div className="rounded-xl border border-line bg-surface2 p-3">
+            <div className="rounded-[4px] border border-line bg-surface2 p-3">
               <div className="font-semibold capitalize">{state.card.brand || "Kart"} •••• {state.card.last4}</div>
               <div className="text-xs text-muted">Son kullanma {state.card.expMonth}/{state.card.expYear.slice(-2)}</div>
             </div>
@@ -296,7 +296,7 @@ function BillingPanel({ state, subscription, plan, admin }: { state: BillingStat
           {!admin && state.card && <p className="mt-2 text-xs text-muted">Yeni kartı doğrulamak için 1,00 TL çekilir ve hemen iade edilir.</p>}
         </Card>
         <Card pad={false} className="overflow-hidden">
-          <div className="border-b border-line px-5 py-3 text-sm font-bold"><Receipt className="mr-1.5 inline h-4 w-4 text-brand" />Tahsilatlar</div>
+          <div className="border-b border-line px-5 py-3 text-sm font-semibold"><Receipt className="mr-1.5 inline h-4 w-4 text-brand" />Tahsilatlar</div>
           {state.invoices.length === 0 ? (
             <div className="px-5 py-6 text-sm text-muted">Henüz tahsilat yok.</div>
           ) : (
@@ -371,10 +371,10 @@ function ChangePlanModal({ plan, current, subscription, billing, merchant, setti
   return (
     <Modal open wide onClose={onClose} title={`${plan.name} paketine geçiş`} footer={<><Button variant="secondary" onClick={onClose}>Vazgeç</Button><Button loading={busy} disabled={!accepted || !ag.data || missing.length > 0} onClick={submit}>{needsPayment && !(activePaid && billing?.card) ? "Onayla ve ödemeye geç" : "Onayla ve paketi değiştir"}</Button></>}>
       <div className="space-y-4">
-        <div className="grid gap-3 rounded-xl border border-line bg-surface2 p-4 text-sm sm:grid-cols-3">
-          <div><div className="text-xs text-muted">Yeni paket</div><div className="font-bold">{plan.name}</div></div>
-          <div><div className="text-xs text-muted">Günlük sınır</div><div className="font-bold">{limitText(plan.dailyLimit)}</div></div>
-          <div><div className="text-xs text-muted">Aylık ücret</div><div className="font-bold">{paid ? `${money(plan.priceMonthly)} + KDV` : "Ücretsiz"}</div>{paid && auto && <div className="text-xs text-muted">KDV dahil {money(Math.round(plan.priceMonthly * (1 + vatRate / 100)))}</div>}</div>
+        <div className="grid gap-3 rounded-[4px] border border-line bg-surface2 p-4 text-sm sm:grid-cols-3">
+          <div><div className="text-xs text-muted">Yeni paket</div><div className="font-semibold">{plan.name}</div></div>
+          <div><div className="text-xs text-muted">Günlük sınır</div><div className="font-semibold">{limitText(plan.dailyLimit)}</div></div>
+          <div><div className="text-xs text-muted">Aylık ücret</div><div className="font-semibold">{paid ? `${money(plan.priceMonthly)} + KDV` : "Ücretsiz"}</div>{paid && auto && <div className="text-xs text-muted">KDV dahil {money(Math.round(plan.priceMonthly * (1 + vatRate / 100)))}</div>}</div>
         </div>
         {chargeNote && <Alert tone="info" title="Ödeme">{chargeNote}</Alert>}
         {downgrade && <Alert tone="warn" title="Daha düşük sınırlı pakete geçiyorsunuz">Yeni sınır hemen uygulanır. Bugün sınırı aştıysanız yeni canlı ödemeler gece 00:00&apos;a kadar reddedilir.</Alert>}
@@ -384,8 +384,8 @@ function ChangePlanModal({ plan, current, subscription, billing, merchant, setti
           </Alert>
         )}
         <div>
-          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">{ag.data?.title ?? "Abonelik Sözleşmesi"}</div>
-          <div className="scroll-thin max-h-[42vh] overflow-y-auto rounded-xl border border-line bg-surface p-4">
+          <div className="mb-2 eyebrow">{ag.data?.title ?? "Abonelik Sözleşmesi"}</div>
+          <div className="scroll-thin max-h-[42vh] overflow-y-auto rounded-[4px] border border-line bg-surface p-4">
             {ag.isLoading && <Loading />}
             {ag.error && <ErrorBox error={ag.error} />}
             {ag.data && <AgreementBody text={ag.data.text} />}
@@ -407,13 +407,13 @@ function SignedAgreementModal({ id, onClose }: { id: number; onClose: () => void
       {error && <ErrorBox error={error} />}
       {data && (
         <div className="space-y-4">
-          <div className="grid gap-2 rounded-xl border border-line bg-surface2 p-3 text-xs text-muted sm:grid-cols-2">
+          <div className="grid gap-2 rounded-[4px] border border-line bg-surface2 p-3 text-xs text-muted sm:grid-cols-2">
             <div>Onay: <b className="text-ink">{dt(data.createdAt, true)}</b></div>
             <div>Kullanıcı: <b className="text-ink">{data.actor}</b> · {data.actorIp}</div>
             <div>Sürüm: {data.agreementVersion}</div>
             <div className="truncate" title={data.agreementHash}>SHA-256: {data.agreementHash}</div>
           </div>
-          <div className="rounded-xl border border-line p-4">{data.agreementText ? <AgreementBody text={data.agreementText} /> : <span className="text-sm text-muted">Metin yok</span>}</div>
+          <div className="rounded-[4px] border border-line p-4">{data.agreementText ? <AgreementBody text={data.agreementText} /> : <span className="text-sm text-muted">Metin yok</span>}</div>
         </div>
       )}
     </Modal>

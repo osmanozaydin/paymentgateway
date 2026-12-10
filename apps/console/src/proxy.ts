@@ -24,6 +24,16 @@ function refresh(area: Area, s: Session): Promise<Session> {
 
 const PUBLIC_PREFIXES = ["/_next", "/auth/", "/healthz", "/favicon", "/robots.txt"];
 
+/** Yönetim paneline yetkisi olmayan kullanıcıya gösterilen sayfa (panel tasarımıyla aynı renkler). */
+const forbiddenPage = (panel: string) => `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Erişim yok · PaymentGateway</title>
+<style>:root{--bg:#f4f2ec;--s:#fbfaf6;--l:#d6d1c4;--i:#1c1b17;--m:#5d594f;--b:#145c45}@media(prefers-color-scheme:dark){:root{--bg:#151411;--s:#1c1b17;--l:#37342d;--i:#ece8dc;--m:#a39e92;--b:#6fc2a0}}
+body{font-family:Inter,ui-sans-serif,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;padding:16px;background:var(--bg);color:var(--i)}
+.c{max-width:460px;background:var(--s);border:1px solid var(--l);border-radius:6px;padding:32px}.e{font:500 11.5px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--m)}
+h1{font:400 32px/1.1 Georgia,serif;margin:10px 0;letter-spacing:-.015em}p{color:var(--m);line-height:1.6;margin:0}.a{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+a{display:inline-flex;padding:10px 16px;border-radius:4px;text-decoration:none;font-weight:600;font-size:14px;border:1px solid var(--i);color:var(--i)}a.p{background:var(--i);color:var(--bg)}a:hover{background:var(--b);border-color:var(--b);color:#fff}</style>
+<body><div class="c"><div class="e">403 · Yönetim paneli</div><h1>Bu alana erişim yetkiniz yok</h1><p>Yönetim paneli yalnızca platform personeline açıktır. Üye işyeri hesabınızla müşteri panelini kullanabilirsiniz.</p>
+<div class="a"><a class="p" href="${panel}">Müşteri paneline git</a><a href="/auth/logout?area=admin">Farklı hesapla giriş</a></div></div></body></html>`;
+
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   const host = req.headers.get("host");
@@ -55,7 +65,7 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(u);
   }
   if (effArea === "admin" && session.user.roles.length === 0) {
-    return new NextResponse("Bu alana erişim yetkiniz yok", { status: 403 });
+    return new NextResponse(forbiddenPage(env.panelUrl), { status: 403, headers: { "content-type": "text/html; charset=utf-8" } });
   }
 
   const passHeaders = new Headers(req.headers);
