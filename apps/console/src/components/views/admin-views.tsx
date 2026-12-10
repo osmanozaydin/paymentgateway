@@ -299,7 +299,7 @@ export function ProvidersView() {
     <div>
       <PageHeader title="Sağlayıcı Kataloğu" desc="Platformun bağlanabildiği tüm banka ve ödeme kuruluşları ile desteklenen işlem türleri." />
       <div className="mb-4 flex gap-2">
-        {[["all", "Tümü"], ["bank", "Bankalar"], ["participation", "Katılım"], ["psp", "Ödeme Kuruluşları"]].map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", tab === k ? "border-brand bg-brandsoft text-brand" : "border-line text-muted")}>{l}</button>)}
+        {[["all", "Tümü"], ["bank", "Bankalar"], ["participation", "Katılım"], ["psp", "Ödeme Kuruluşları"], ["intl", "Uluslararası"]].map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", tab === k ? "border-brand bg-brandsoft text-brand" : "border-line text-muted")}>{l}</button>)}
         <span className="ml-auto text-sm text-muted">{list.length} sağlayıcı</span>
       </div>
       {isLoading && <Loading />}

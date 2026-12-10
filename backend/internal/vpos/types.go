@@ -57,6 +57,8 @@ const (
 	GroupBank          ProviderGroup = "bank"
 	GroupParticipation ProviderGroup = "participation"
 	GroupPSP           ProviderGroup = "psp"
+	// GroupIntl yurt dışı ödeme altyapıları (Stripe, Adyen ...): çoklu para birimi, Türkiye dışı üye işyeri hesabı.
+	GroupIntl ProviderGroup = "intl"
 )
 
 // CredentialField, panelde müşteriden istenecek tek bir üye işyeri bilgisi alanıdır.

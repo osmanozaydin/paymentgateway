@@ -84,3 +84,18 @@ func TestSearch(t *testing.T) {
 		t.Fatalf("iptal bekleniyordu: %+v", sr)
 	}
 }
+
+// VakıfPayS ve ZiraatPay aynı API'yi kendi adreslerinde sunar.
+func TestBrandsUseOwnHosts(t *testing.T) {
+	for code, host := range map[string]string{"vakifpays": "https://testpos.vakifpays.com.tr/vakifpays/api/v2", "ziraatpay": "https://test.ziraatpay.com.tr/ziraatpay/api/v2"} {
+		p, ok := vpos.Lookup(code)
+		if !ok {
+			t.Fatalf("%s kayıtlı değil", code)
+		}
+		f := &testkit.Fake{Default: `{"responseCode":"00","sessionToken":"TOK"}`}
+		b, r := p.(vpos.ThreeDSer).Begin3DS(context.Background(), env(f), &vpos.ThreeDSRequest{PaymentRequest: vpos.PaymentRequest{OrderID: "O1", Amount: 100, Currency: vpos.TRY, Installment: 1, Kind: "sale", Card: card}, CallbackURL: "https://cb"})
+		if r != nil || b.Init.Action != host+"/post/sale3d/TOK" || f.URLs()[0] != host {
+			t.Fatalf("%s: %+v %+v %v", code, b, r, f.URLs())
+		}
+	}
+}

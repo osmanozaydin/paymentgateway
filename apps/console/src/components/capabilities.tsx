@@ -19,7 +19,7 @@ export const CAP_LABELS: Record<Capability, string> = {
 
 export const ALL_CAPS = Object.keys(CAP_LABELS) as Capability[];
 
-export const GROUP_LABELS: Record<string, string> = { bank: "Banka", participation: "Katılım Bankası", psp: "Ödeme Kuruluşu" };
+export const GROUP_LABELS: Record<string, string> = { bank: "Banka", participation: "Katılım Bankası", psp: "Ödeme Kuruluşu", intl: "Uluslararası" };
 
 /** Sağlayıcının hangi işlemleri desteklediğini gösteren ızgara. */
 export function CapabilityGrid({ caps }: { caps: Capability[] }) {

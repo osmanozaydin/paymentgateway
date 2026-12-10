@@ -19,7 +19,7 @@ export type Capability =
 export type Provider = {
   code: string;
   name: string;
-  group: "bank" | "participation" | "psp";
+  group: "bank" | "participation" | "psp" | "intl";
   family: string;
   capabilities: Capability[];
   threeDModels?: string[];
@@ -47,6 +47,7 @@ export const groupLabels: Record<Provider["group"], string> = {
   bank: "Banka",
   participation: "Katılım bankası",
   psp: "Ödeme kuruluşu",
+  intl: "Uluslararası",
 };
 
 export type Plan = {

@@ -5,7 +5,7 @@
 export interface ProviderHealth {
   code: string;
   name: string;
-  group: "bank" | "participation" | "psp";
+  group: "bank" | "participation" | "psp" | "intl";
   attempts1h: number;
   approved1h: number;
   errors1h: number;
@@ -94,7 +94,7 @@ export type Capability = "sale" | "sale3d" | "preauth" | "preauth3d" | "postauth
 export interface ProviderDef {
   code: string;
   name: string;
-  group: "bank" | "participation" | "psp";
+  group: "bank" | "participation" | "psp" | "intl";
   family: string;
   issuerKey?: string;
   description: string;

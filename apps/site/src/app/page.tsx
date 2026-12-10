@@ -102,9 +102,9 @@ function Providers({ providers }: { providers: Provider[] | null }) {
       </p>
     );
   }
-  const groups = (["bank", "participation", "psp"] as const).map((g) => ({ g, list: providers.filter((p) => p.group === g) })).filter((x) => x.list.length);
+  const groups = (["bank", "participation", "psp", "intl"] as const).map((g) => ({ g, list: providers.filter((p) => p.group === g) })).filter((x) => x.list.length);
   return (
-    <div className="grid gap-x-10 gap-y-12 md:grid-cols-3">
+    <div className="grid gap-x-10 gap-y-12 md:grid-cols-2 lg:grid-cols-4">
       {groups.map(({ g, list }) => (
         <div key={g}>
           <div className="flex items-baseline justify-between border-b border-ink pb-2" style={{ borderColor: "var(--line-strong)" }}>

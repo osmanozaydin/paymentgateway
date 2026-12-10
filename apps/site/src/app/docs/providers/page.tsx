@@ -91,6 +91,15 @@ export default async function Page() {
           <code>https://api.paymentgateway.com.tr/v1/notify/paytr</code> adresini girin.
         </li>
         <li>
+          <b>Ödeal</b>, <b>Lidio</b> ve <b>HalkÖde</b> gibi 3D dönüşünü imzasız ileten kuruluşlarda sonuç, dönüş verisine değil kuruluşun durum sorgusuna (ya da
+          tamamlama çağrısına) göre belirlenir. <b>VakıfPayS</b> ve <b>ZiraatPay</b>, Paratika ile aynı (Payten) altyapıyı kullanır; kimlik alanları aynıdır.
+        </li>
+        <li>
+          <b>Uluslararası</b> grubundaki <b>Stripe</b> ve <b>Adyen</b>, Türkiye dışındaki bir şirket hesabıyla çalışır ve kart numarasının API&apos;ye doğrudan
+          gönderilebilmesi için hesabınızda ham kart verisi (raw card data, PCI DSS SAQ D) yetkisinin açılmasını gerektirir. Stripe taksit desteklemez; Adyen&apos;de
+          kapama, iptal ve iade asenkron kabul edilir.
+        </li>
+        <li>
           Bankaların canlı ortamına özel uçlar ve yetkiler üye işyeri sözleşmenize bağlıdır. Yeni bir hesabı canlıya almadan önce panelde <b>Doğrula</b> ve test ortamında bir deneme yapın.
         </li>
       </ul>

@@ -53,7 +53,7 @@ const tools = [
     inputSchema: {
       type: "object",
       properties: {
-        group: { type: "string", enum: ["bank", "participation", "psp"], description: "bank: banka, participation: katılım bankası, psp: ödeme kuruluşu" },
+        group: { type: "string", enum: ["bank", "participation", "psp", "intl"], description: "bank: banka, participation: katılım bankası, psp: ödeme kuruluşu, intl: uluslararası (Stripe, Adyen)" },
         capability: { type: "string", enum: Object.keys(capabilityLabels), description: "Yalnızca bu işlemi destekleyenler" },
       },
     },

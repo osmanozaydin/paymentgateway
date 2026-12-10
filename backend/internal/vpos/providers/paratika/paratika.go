@@ -6,7 +6,10 @@
 // .../post/sale3d/{sessionToken} adresine POST edilir → Paratika 3D'yi ve tahsilatı tamamlayıp RETURNURL'e döner.
 // Dönüş imzası: sdSha512 = hex(SHA512(merchantPaymentId|customerId|sessionToken|responseCode|random|secretKey)).
 //
-// Kaynak: https://vpos.paratika.com.tr/paratika/api/v2/doc
+// Aynı Payten "API v2" altyapısını VakıfPayS ve ZiraatPay de kullanır; yalnızca adresler ve marka farklıdır.
+//
+// Kaynak: https://vpos.paratika.com.tr/paratika/api/v2/doc, https://pos.vakifpays.com.tr/vakifpays/api/v2/doc,
+// https://vpos.ziraatpay.com.tr/ziraatpay/api/v2/doc
 package paratika
 
 import (
@@ -18,38 +21,69 @@ import (
 	"paymentgateway/internal/vpos"
 )
 
-type Adapter struct{}
+// Brand, Payten API v2 altyapısını kullanan bir ödeme kuruluşudur.
+type Brand struct {
+	Code, Name, Description, Color string
+	Live, Test                     string // API v2 taban adresleri
+	Notes                          []string
+}
 
-func init() { vpos.Register(&Adapter{}) }
+var brands = []Brand{
+	{Code: "paratika", Name: "Paratika", Description: "Paratika (Asseco SEE) ödeme geçidi", Color: "#f39200",
+		Live: "https://vpos.paratika.com.tr/paratika/api/v2", Test: "https://test.paratika.com.tr/paratika/api/v2"},
+	{Code: "vakifpays", Name: "VakıfPayS", Description: "VakıfPayS ödeme kuruluşu (Payten API v2)", Color: "#f6a800",
+		Live: "https://pos.vakifpays.com.tr/vakifpays/api/v2", Test: "https://testpos.vakifpays.com.tr/vakifpays/api/v2",
+		Notes: []string{"API kullanıcısı ve gizli anahtar VakıfPayS üye işyeri panelinden oluşturulur."}},
+	{Code: "ziraatpay", Name: "ZiraatPay", Description: "ZiraatPay ödeme kuruluşu (Payten API v2)", Color: "#e30a17",
+		Live: "https://vpos.ziraatpay.com.tr/ziraatpay/api/v2", Test: "https://test.ziraatpay.com.tr/ziraatpay/api/v2",
+		Notes: []string{"API kullanıcısı ve gizli anahtar ZiraatPay üye işyeri panelinden oluşturulur."}},
+}
+
+type Adapter struct{ b Brand }
+
+func init() {
+	for _, b := range brands {
+		vpos.Register(&Adapter{b: b})
+	}
+}
+
+func (a *Adapter) brand() Brand {
+	if a.b.Code == "" {
+		return brands[0]
+	}
+	return a.b
+}
 
 func (a *Adapter) Definition() vpos.Definition {
+	b := a.brand()
 	return vpos.Definition{
-		Code: "paratika", Name: "Paratika", Group: vpos.GroupPSP, Family: "paratika", Description: "Paratika (Asseco SEE) ödeme geçidi",
+		Code: b.Code, Name: b.Name, Group: vpos.GroupPSP, Family: "payten-v2", Description: b.Description,
 		CredentialFields: []vpos.CredentialField{
 			{Key: "merchant", Label: "Üye işyeri no (MERCHANT)", Required: true, Placeholder: "10000000"},
 			{Key: "merchantUser", Label: "API kullanıcısı (MERCHANTUSER)", Required: true, Placeholder: "api@magazam.com"},
 			{Key: "merchantPassword", Label: "API şifresi (MERCHANTPASSWORD)", Secret: true, Required: true, Type: "password"},
-			{Key: "secretKey", Label: "Gizli anahtar (secret key)", Secret: true, Required: true, Type: "password", Help: "3D dönüş imzasını (sdSha512) doğrulamak için. Paratika panel → Üye işyeri ayarları."},
+			{Key: "secretKey", Label: "Gizli anahtar (secret key)", Secret: true, Required: true, Type: "password", Help: "3D dönüş imzasını (sdSha512) doğrulamak için. Üye işyeri paneli → Üye işyeri ayarları."},
 		},
 		Capabilities: []vpos.Capability{vpos.CapSale, vpos.CapSale3D, vpos.CapPreauth, vpos.CapPostauth, vpos.CapCancel, vpos.CapRefund, vpos.CapSearch},
-		Notes: []string{
+		Notes: append([]string{
 			"Ön provizyon yalnızca 3D'siz yapılabilir.",
 			"Gün sonu kapanmadan iade yapılamaz; aynı gün için iptal kullanılır.",
 			"Puan işlemleri desteklenmez.",
-		},
-		DocsURL: "https://vpos.paratika.com.tr/paratika/api/v2/doc", ThreeDModels: []string{"3d_pay"}, MaxInstallment: 12,
-		Currencies: []vpos.Currency{vpos.TRY, vpos.USD, vpos.EUR, vpos.GBP}, Color: "#f39200",
+		}, b.Notes...),
+		DocsURL: b.Live + "/doc", ThreeDModels: []string{"3d_pay"}, MaxInstallment: 12,
+		Currencies: []vpos.Currency{vpos.TRY, vpos.USD, vpos.EUR, vpos.GBP}, Color: b.Color,
 	}
 }
 
 // ConfirmsAsync: 3D ile tahsilat Paratika'da tamamlanır.
 func (a *Adapter) ConfirmsAsync() bool { return true }
 
-func baseURL(env *vpos.Env) string {
+func (a *Adapter) baseURL(env *vpos.Env) string {
+	b := a.brand()
 	if env.Environment == vpos.EnvTest {
-		return "https://test.paratika.com.tr/paratika/api/v2"
+		return b.Test
 	}
-	return "https://vpos.paratika.com.tr/paratika/api/v2"
+	return b.Live
 }
 
 type creds struct{ merchant, user, pass, secret string }
@@ -91,14 +125,14 @@ func (a *Adapter) call(ctx context.Context, env *vpos.Env, c creds, action strin
 			form[k] = v
 		}
 	}
-	res, err := env.Do(ctx, vpos.HTTPRequest{URL: baseURL(env), Body: []byte(vpos.FormEncode(form)), Headers: map[string]string{
+	res, err := env.Do(ctx, vpos.HTTPRequest{URL: a.baseURL(env), Body: []byte(vpos.FormEncode(form)), Headers: map[string]string{
 		"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "Accept": "application/json",
 	}})
 	if err != nil {
 		return nil, err
 	}
 	if res.Status >= 500 {
-		return nil, fmt.Errorf("Paratika HTTP %d", res.Status)
+		return nil, fmt.Errorf("%s HTTP %d", a.brand().Name, res.Status)
 	}
 	return vpos.ParseJSON(res.Body)
 }
@@ -211,7 +245,7 @@ func (a *Adapter) Begin3DS(ctx context.Context, env *vpos.Env, req *vpos.ThreeDS
 		return nil, r
 	}
 	return &vpos.ThreeDSBegin{
-		Init: vpos.ThreeDSInit{Kind: vpos.ThreeDSForm, Method: "POST", Action: baseURL(env) + "/post/sale3d/" + token, Fields: map[string]string{
+		Init: vpos.ThreeDSInit{Kind: vpos.ThreeDSForm, Method: "POST", Action: a.baseURL(env) + "/post/sale3d/" + token, Fields: map[string]string{
 			"cardOwner": nz(vpos.ASCIIFold(req.Card.Holder), "KART SAHIBI"), "pan": req.Card.Number, "expiryMonth": req.Card.MM(),
 			"expiryYear": req.Card.ExpYear, "cvv": req.Card.CVV, "installmentCount": strconv.Itoa(max(req.Installment, 1)),
 		}},

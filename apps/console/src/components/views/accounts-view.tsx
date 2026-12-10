@@ -179,7 +179,7 @@ function AddAccountModal({ open, onClose, onCreated }: { open: boolean; onClose:
               <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted" />
               <Input className="!pl-9" placeholder="Banka veya ödeme kuruluşu ara..." value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
             </div>
-            {[["all", "Tümü"], ["bank", "Bankalar"], ["participation", "Katılım"], ["psp", "Ödeme Kuruluşları"]].map(([k, l]) => (
+            {[["all", "Tümü"], ["bank", "Bankalar"], ["participation", "Katılım"], ["psp", "Ödeme Kuruluşları"], ["intl", "Uluslararası"]].map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={cn("rounded-full border px-3 py-1.5 text-xs font-semibold", tab === k ? "border-brand bg-brandsoft text-brand" : "border-line text-muted hover:bg-surface2")}>
                 {l}
               </button>

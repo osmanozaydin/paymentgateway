@@ -80,6 +80,8 @@ func groupOrder(g ProviderGroup) int {
 		return 0
 	case GroupParticipation:
 		return 1
+	case GroupIntl:
+		return 3
 	default:
 		return 2
 	}
