@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.zip binary
+
+# Yalnızca bulut (paymentgateway.com.tr) işletimine ait dosyalar açık kaynak dağıtıma girmez.
+deploy/deploy.ps1 export-ignore
+deploy/pull-backups.ps1 export-ignore
+deploy/remote-deploy.sh export-ignore
+deploy/docker-compose.yml export-ignore

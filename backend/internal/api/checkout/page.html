@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{if .Fatal}}{{.Title}}{{else}}Güvenli Ödeme · {{.Merchant}}{{end}}</title>
+<style nonce="{{.Nonce}}">
+:root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--brand:#4f46e5;--brand-2:#7c3aed;--ok:#059669;--err:#dc2626;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 500px at 80% -10%,#e0e7ff 0,transparent 60%),var(--bg);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);min-height:100vh;display:grid;place-items:start center;padding:32px 16px}
+.wrap{width:100%;max-width:460px}
+.brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;color:var(--muted);font-size:13px}
+.brand b{color:var(--ink);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 50px -20px rgba(30,41,59,.25);overflow:hidden}
+.head{padding:22px 24px;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff}
+.head .m{opacity:.85;font-size:13px}
+.head .a{font-size:32px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px}
+.head .d{opacity:.85;font-size:13px}
+.test{background:#fef3c7;color:#92400e;font-size:12px;text-align:center;padding:6px}
+form{padding:22px 24px 24px}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em}
+.in{position:relative}
+input[type=text],input[type=email],input[type=tel],input[type=password],input[inputmode]{width:100%;height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px;background:#fff;color:var(--ink);outline:none;transition:.15s border,.15s box-shadow}
+input:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(79,70,229,.12)}
+input.bad{border-color:var(--err)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.brandtag{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.inst{display:grid;gap:8px;margin-top:6px}
+.opt{display:flex;align-items:center;justify-content:space-between;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;font-size:14px}
+.opt:has(input:checked){border-color:var(--brand);background:#eef2ff}
+.opt input{accent-color:var(--brand);margin-right:10px}
+.opt .l{display:flex;align-items:center}
+.opt .p{color:var(--muted);font-size:13px}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+button{width:100%;height:52px;margin-top:22px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;font-size:16px;font-weight:700;cursor:pointer;transition:.15s transform,.15s opacity;display:flex;align-items:center;justify-content:center;gap:10px}
+button:hover{transform:translateY(-1px)}
+button:disabled{opacity:.6;cursor:wait;transform:none}
+.err{margin:14px 0 0;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:12px 14px;font-size:14px}
+.foot{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:12px;margin-top:16px}
+.spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:s .7s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+.fatal{padding:40px 28px;text-align:center}
+.fatal h1{font-size:22px;margin:0 0 8px}
+.fatal p{color:var(--muted);margin:0;line-height:1.5}
+.ico{width:56px;height:56px;border-radius:50%;background:#eef2ff;display:grid;place-items:center;margin:0 auto 16px;color:var(--brand);font-size:26px}
+</style>
+</head>
+<body>
+<div class="wrap">
+{{if .Fatal}}
+  <div class="card"><div class="fatal"><div class="ico">i</div><h1>{{.Title}}</h1><p>{{.Message}}</p></div></div>
+{{else}}
+  <div class="brand"><b>PaymentGateway</b><span>🔒 256-bit SSL ile korunuyor</span></div>
+  <div class="card">
+    {{if eq .Mode "test"}}<div class="test">TEST MODU — gerçek para çekilmez</div>{{end}}
+    <div class="head">
+      <div class="m">{{.Merchant}}</div>
+      <div class="a">{{.Amount}}</div>
+      <div class="d">{{if .Description}}{{.Description}}{{else}}Ödeme{{end}}{{if .Order}} · Sipariş {{.Order}}{{end}}</div>
+    </div>
+    <form id="f" autocomplete="on" novalidate>
+      <label for="num">Kart numarası</label>
+      <div class="in"><input id="num" type="text" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" maxlength="23" required><span class="brandtag" id="brand"></span></div>
+      <label for="hold">Kart üzerindeki isim</label>
+      <input id="hold" type="text" autocomplete="cc-name" placeholder="AD SOYAD" required>
+      <div class="row">
+        <div><label for="exp">Son kullanma</label><input id="exp" type="text" inputmode="numeric" autocomplete="cc-exp" placeholder="AA / YY" maxlength="7" required></div>
+        <div><label for="cvv">CVV</label><input id="cvv" type="password" inputmode="numeric" autocomplete="cc-csc" placeholder="•••" maxlength="4" required></div>
+      </div>
+      <label for="email">E-posta <span style="text-transform:none;font-weight:400">(makbuz için, opsiyonel)</span></label>
+      <input id="email" type="email" autocomplete="email" placeholder="ornek@eposta.com">
+      <div id="instbox" style="display:none">
+        <label>Taksit seçenekleri</label>
+        <div class="inst" id="inst"></div>
+      </div>
+      {{if .SaveCard}}<div class="foot" style="text-align:left;margin:10px 0 0">Bu ödemeyle kartınız, sonraki ödemelerin (abonelik/tekrarlayan) otomatik tahsili için şifreli olarak saklanır. CVV saklanmaz; kaydı dilediğiniz zaman işyerinden sildirebilirsiniz.</div>{{end}}
+      <div class="err" id="err" style="display:none" role="alert">{{.Error}}</div>
+      <button id="pay" type="submit"><span id="paytxt">{{.Amount}} Öde</span></button>
+      <div class="foot">3D Secure ile korunan ödeme · Kart bilgileriniz işyeriyle paylaşılmaz</div>
+    </form>
+  </div>
+{{end}}
+</div>
+{{if not .Fatal}}
+<script nonce="{{.Nonce}}">
+(function(){
+  var token = {{.Token}}, amountLabel = {{.Amount}}, amountMinor = {{.AmountMinor}}, embed = {{.Embed}}, orderId = {{.Order}};
+  var $ = function(id){return document.getElementById(id)};
+  var num=$('num'), exp=$('exp'), cvv=$('cvv'), hold=$('hold'), email=$('email'), err=$('err'), pay=$('pay'), inst=$('inst'), instbox=$('instbox'), brandEl=$('brand');
+  var lastBin='', selected=1;
+  if(err.textContent.trim()){err.style.display='block'}
+
+  function luhn(s){var sum=0,alt=false;for(var i=s.length-1;i>=0;i--){var n=+s[i];if(alt){n*=2;if(n>9)n-=9}sum+=n;alt=!alt}return s.length>=12&&sum%10===0}
+  function brand(d){
+    if(/^9792/.test(d))return 'TROY'; if(/^4/.test(d))return 'VISA';
+    if(/^(5[1-5]|2(2[2-9]|[3-6]|7[01]|720))/.test(d))return 'MASTERCARD'; if(/^3[47]/.test(d))return 'AMEX'; return '';
+  }
+  num.addEventListener('input',function(){
+    var d=num.value.replace(/\D/g,'').slice(0,19);
+    num.value=d.replace(/(.{4})/g,'$1 ').trim(); brandEl.textContent=brand(d);
+    num.classList.remove('bad');
+    if(d.length>=6){var bin=d.slice(0,6); if(bin!==lastBin){lastBin=bin; loadInstallments(bin)}} else {lastBin=''; instbox.style.display='none'}
+  });
+  exp.addEventListener('input',function(){
+    var d=exp.value.replace(/\D/g,'').slice(0,4);
+    if(d.length>=3){exp.value=d.slice(0,2)+' / '+d.slice(2)} else {exp.value=d}
+    exp.classList.remove('bad');
+  });
+  cvv.addEventListener('input',function(){cvv.value=cvv.value.replace(/\D/g,'').slice(0,4)});
+  hold.addEventListener('input',function(){hold.value=hold.value.toLocaleUpperCase('tr-TR')});
+
+  function fmt(m){return (m/100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+  function loadInstallments(bin){
+    fetch('/c/'+encodeURIComponent(token)+'/installments?bin='+bin,{headers:{'Accept':'application/json'}}).then(function(r){return r.json()}).then(function(j){
+      if(!j.options||!j.options.length){inst.innerHTML='<div class="hint">Bu kart için taksit seçeneği bulunamadı.</div>';instbox.style.display='block';return}
+      inst.innerHTML=''; selected=1;
+      j.options.forEach(function(o,i){
+        var l=document.createElement('label'); l.className='opt';
+        var label=o.installment===1?'Tek çekim':o.installment+' taksit';
+        var right=o.installment===1?fmt(o.total)+' ₺':o.installment+' × '+fmt(o.perInstallment)+' ₺';
+        l.innerHTML='<span class="l"><input type="radio" name="inst" value="'+o.installment+'"'+(i===0?' checked':'')+'>'+label+'</span><span class="p">'+right+'</span>';
+        inst.appendChild(l);
+      });
+      selected=j.options[0].installment;
+      inst.addEventListener('change',function(e){if(e.target.name==='inst')selected=+e.target.value});
+      instbox.style.display='block';
+      reportSize();
+    }).catch(function(){/* taksit alınamazsa tek çekim ile devam */});
+  }
+
+  function post(msg){if(embed&&parent!==window){msg.source='pgw';parent.postMessage(msg,'*')}}
+  function reportSize(){post({type:'resize',height:document.documentElement.scrollHeight})}
+  function showErr(m){err.textContent=m;err.style.display='block';reportSize()}
+  function busy(b){pay.disabled=b; $('paytxt').innerHTML=b?'<span class="spin"></span> İşleniyor...':amountLabel+' Öde'}
+
+  function submit3D(na){
+    if(na.kind==='form'){
+      var f=document.createElement('form'); f.method=na.method||'POST'; f.action=na.action;
+      Object.keys(na.fields||{}).forEach(function(k){var i=document.createElement('input');i.type='hidden';i.name=k;i.value=na.fields[k];f.appendChild(i)});
+      document.body.appendChild(f); f.submit(); return;
+    }
+    if(na.url){location.href=na.url; return}
+    showErr('3D doğrulama başlatılamadı.'); busy(false);
+  }
+
+  $('f').addEventListener('submit',function(e){
+    e.preventDefault(); err.style.display='none';
+    var d=num.value.replace(/\D/g,''), ex=exp.value.replace(/\D/g,'');
+    var ok=true;
+    if(!luhn(d)){num.classList.add('bad');ok=false}
+    var mm=+ex.slice(0,2), yy=+ex.slice(2);
+    if(ex.length!==4||mm<1||mm>12){exp.classList.add('bad');ok=false}
+    if(cvv.value.length<3){cvv.classList.add('bad');ok=false}
+    if(hold.value.trim().length<3){hold.classList.add('bad');ok=false}
+    if(!ok){showErr('Lütfen kart bilgilerinizi kontrol edin.');return}
+    busy(true);
+    fetch('/c/'+encodeURIComponent(token)+'/pay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      card:{number:d,expMonth:String(mm),expYear:String(yy),cvv:cvv.value,holder:hold.value.trim()},installment:selected,email:email.value.trim(),name:hold.value.trim()
+    })}).then(function(r){return r.json().then(function(j){return {ok:r.ok,j:j}})}).then(function(x){
+      var j=x.j;
+      if(!x.ok){var m=(j.error&&j.error.message)||'İşlem başarısız'; if(j.error&&j.error.details){var v=Object.values(j.error.details);if(v.length)m=v[0]} showErr(m);busy(false);return}
+      if(j.nextAction){submit3D(j.nextAction);return}
+      if(j.redirectTo){
+        if(embed){post({type:'result',status:j.status,paymentId:j.paymentId,orderId:orderId});return}
+        location.href=j.redirectTo;return;
+      }
+      if(j.error){
+        showErr(j.error);busy(false);
+        post({type:'declined',status:j.status,paymentId:j.paymentId,orderId:orderId});
+        return;
+      }
+      showErr('Ödeme sonucu belirsiz. Lütfen işyeri ile iletişime geçin.');busy(false);
+    }).catch(function(){showErr('Bağlantı hatası. Lütfen tekrar deneyin.');busy(false)});
+  });
+  reportSize();
+  if(window.ResizeObserver){new ResizeObserver(reportSize).observe(document.body)}
+})();
+</script>
+{{end}}
+</body>
+</html>

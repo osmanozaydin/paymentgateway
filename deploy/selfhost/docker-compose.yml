@@ -1,0 +1,173 @@
+# PaymentGateway — kendi sunucunuzda (self-hosted) kurulum.
+#
+#   cd deploy/selfhost
+#   ./setup.sh            # .env dosyasını güvenli rastgele sırlarla oluşturur
+#   docker compose up -d  # imajları kaynak koddan derler ve başlatır
+#
+# Caddy, aşağıdaki alt alan adları için Let's Encrypt sertifikasını kendisi alır; DNS kayıtlarının
+# bu sunucuyu göstermesi ve 80/443 portlarının açık olması yeterlidir:
+#   sso.<DOMAIN>  api.<DOMAIN>  pay.<DOMAIN>  panel.<DOMAIN>  admin.<DOMAIN>
+name: paymentgateway
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pgw
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?PG_PASSWORD gerekli (./setup.sh)}
+      POSTGRES_DB: postgres
+    command: ["postgres", "-c", "max_connections=200", "-c", "timezone=UTC"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pgw -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  sso:
+    build: { context: ../.., dockerfile: deploy/Dockerfile.backend, args: { SERVICE: sso } }
+    image: paymentgateway/sso:local
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGW_ENV: production
+      PGW_ADDR: ":8081"
+      DATABASE_URL: postgres://pgw:${PG_PASSWORD}@db:5432/pgw_sso?sslmode=disable
+      PGW_MASTER_KEYS: ${PGW_MASTER_KEYS:?PGW_MASTER_KEYS gerekli}
+      PGW_MASTER_KEY_CURRENT: ${PGW_MASTER_KEY_CURRENT:-1}
+      PGW_PUBLIC_URL: https://sso.${DOMAIN}
+      PGW_PANEL_URL: https://panel.${DOMAIN}
+      PGW_ADMIN_URL: https://admin.${DOMAIN}
+      PGW_CONSOLE_PANEL_SECRET: ${CONSOLE_PANEL_SECRET:?CONSOLE_PANEL_SECRET gerekli}
+      PGW_CONSOLE_ADMIN_SECRET: ${CONSOLE_ADMIN_SECRET:?CONSOLE_ADMIN_SECRET gerekli}
+      PGW_BOOTSTRAP_ADMIN_EMAIL: ${ADMIN_EMAIL:?ADMIN_EMAIL gerekli}
+      PGW_BOOTSTRAP_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD gerekli}
+      PGW_REQUIRE_STAFF_MFA: ${REQUIRE_STAFF_MFA:-true}
+      PGW_TRUSTED_PROXIES: "1"
+      PGW_REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
+      PGW_REGISTER_LIMIT_PER_HOUR: ${REGISTER_LIMIT_PER_HOUR:-5}
+      PGW_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      PGW_TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      PGW_SMTP_HOST: ${SMTP_HOST:-}
+      PGW_SMTP_PORT: ${SMTP_PORT:-}
+      PGW_SMTP_USER: ${SMTP_USER:-}
+      PGW_SMTP_PASS: ${SMTP_PASS:-}
+      PGW_SMTP_FROM: ${SMTP_FROM:-}
+      PGW_SMTP_MODE: ${SMTP_MODE:-}
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  api:
+    build: { context: ../.., dockerfile: deploy/Dockerfile.backend, args: { SERVICE: api } }
+    image: paymentgateway/api:local
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+      sso: { condition: service_healthy }
+    environment:
+      PGW_ENV: production
+      PGW_EDITION: selfhosted
+      PGW_ADDR: ":8080"
+      DATABASE_URL: postgres://pgw:${PG_PASSWORD}@db:5432/pgw_api?sslmode=disable
+      PGW_MASTER_KEYS: ${PGW_MASTER_KEYS}
+      PGW_MASTER_KEY_CURRENT: ${PGW_MASTER_KEY_CURRENT:-1}
+      PGW_PUBLIC_URL: https://api.${DOMAIN}
+      PGW_CHECKOUT_URL: https://pay.${DOMAIN}
+      PGW_PANEL_URL: https://panel.${DOMAIN}
+      PGW_SSO_ISSUER: https://sso.${DOMAIN}
+      PGW_SSO_JWKS_URL: http://sso:8081/.well-known/jwks.json
+      PGW_SSO_AUDIENCE: pgw-api
+      PGW_TRUSTED_PROXIES: "1"
+      PGW_EGRESS_IP: ${EGRESS_IP:-}
+      PGW_SMTP_HOST: ${SMTP_HOST:-}
+      PGW_SMTP_PORT: ${SMTP_PORT:-}
+      PGW_SMTP_USER: ${SMTP_USER:-}
+      PGW_SMTP_PASS: ${SMTP_PASS:-}
+      PGW_SMTP_FROM: ${SMTP_FROM:-}
+      PGW_SMTP_MODE: ${SMTP_MODE:-}
+    healthcheck:
+      test: ["CMD", "/app", "healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  console:
+    build: { context: ../.., dockerfile: deploy/Dockerfile.next, args: { APP: console } }
+    image: paymentgateway/console:local
+    restart: unless-stopped
+    depends_on:
+      sso: { condition: service_healthy }
+      api: { condition: service_healthy }
+    environment:
+      PGW_EDITION: selfhosted
+      SSO_URL: https://sso.${DOMAIN}
+      SSO_INTERNAL_URL: http://sso:8081
+      API_URL: https://api.${DOMAIN}
+      API_INTERNAL_URL: http://api:8080
+      PANEL_HOST: panel.${DOMAIN}
+      ADMIN_HOST: admin.${DOMAIN}
+      PANEL_URL: https://panel.${DOMAIN}
+      ADMIN_URL: https://admin.${DOMAIN}
+      SITE_URL: ${DOCS_URL:-https://paymentgateway.com.tr}
+      CONSOLE_PANEL_SECRET: ${CONSOLE_PANEL_SECRET}
+      CONSOLE_ADMIN_SECRET: ${CONSOLE_ADMIN_SECRET}
+      SESSION_SECRET: ${SESSION_SECRET:?SESSION_SECRET gerekli}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [sso, api, console]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN gerekli}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL gerekli}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # Günlük yedek: ./backups altına pg_dump -Fc; 14 günden eski dosyalar silinir.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PGPASSWORD: ${PG_PASSWORD}
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          ts=$$(date +%Y%m%d-%H%M%S)
+          for db in pgw_api pgw_sso; do
+            pg_dump -h db -U pgw -Fc "$$db" > "/backups/$$db-$$ts.dump" && echo "yedek: $$db-$$ts"
+          done
+          find /backups -name '*.dump' -mtime +"$$KEEP_DAYS" -delete
+          sleep 86400
+        done
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

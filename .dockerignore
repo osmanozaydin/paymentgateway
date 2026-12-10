@@ -1,0 +1,9 @@
+.tools
+.data
+.git
+node_modules
+**/node_modules
+**/.next
+**/*.log
+**/*.exe
+docs

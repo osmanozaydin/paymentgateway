@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.next/
+.tools/
+.data/
+.env
+.env.local
+*.log
+coverage/
+*.tsbuildinfo

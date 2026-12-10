@@ -1,0 +1,24 @@
+# Alt alan adları → servisler. Sertifikalar otomatik alınır ve yenilenir.
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	encode zstd gzip
+	header -Server
+}
+
+sso.{$DOMAIN} {
+	import common
+	reverse_proxy sso:8081
+}
+
+api.{$DOMAIN}, pay.{$DOMAIN} {
+	import common
+	reverse_proxy api:8080
+}
+
+panel.{$DOMAIN}, admin.{$DOMAIN} {
+	import common
+	reverse_proxy console:3000
+}
