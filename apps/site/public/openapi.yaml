@@ -20,8 +20,8 @@ info:
     name: PaymentGateway
     url: https://paymentgateway.com.tr/docs
   license:
-    name: AGPL-3.0
-    url: https://github.com/osmanozaydin/paymentgateway/blob/main/LICENSE
+    name: Apache-2.0
+    identifier: Apache-2.0
 servers:
   - url: https://api.paymentgateway.com.tr
     description: Bulut

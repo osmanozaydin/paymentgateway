@@ -7,24 +7,64 @@ yanıt vermediğinde ödemeyi diğerinden sürdürürsünüz. Yönetilen bulut s
 adresindedir; bu depo aynı kodun tamamıdır.
 
 - **Dokümantasyon:** https://paymentgateway.com.tr/docs
+- **API şeması (OpenAPI 3.1):** https://paymentgateway.com.tr/openapi.yaml
 - **Kendi sunucunuza kurulum:** https://paymentgateway.com.tr/docs/self-hosting
 - **Lisans:** Apache 2.0
 
 ## Neler var?
 
+### Ödeme
+
 | | |
 |---|---|
-| **Tek API** | Satış, 3D Secure, ön provizyon ve kapama, iptal, kısmi/tam iade, işlem sorgu, puan kullanımı. Tutarlar kuruş, yanıtlar aynı biçim. |
-| **Yönlendirme** | Öncelikli kurallar: kartın bankası, en düşük komisyon, son 24 saatin onay oranı, ağırlıklı dağıtım. BIN çözümleme ve komisyon tabloları. |
+| **Tek API** | Satış, 3D Secure, ön provizyon ve kapama, iptal, kısmi/tam iade, işlem sorgu. Tutarlar kuruş, tüm sağlayıcılarda yanıtlar aynı biçim. |
+| **Taksit ve puan** | 1–12 taksit; Garanti, İş Bankası, QNB, Vakıfbank gibi bankalarda puan sorgulama ve puanla ödeme. |
+| **Sigorta tahsilatı** | Kartın ilk 8 / son 4 hanesi ve kart sahibinin kimlik numarasıyla tahsilat (Vakıfbank). |
+| **Google Pay ve Apple Pay** | Stripe ya da Adyen hesabı bağlandığında ödeme sayfasında ve API'de (`wallet`). |
+| **Ödeme sayfası** | Barındırılan ödeme sayfası, ödeme linkleri, gömülebilir kart formu (JS SDK). Kart bilgisi sunucunuza uğramaz. |
+| **Kart kasası** | AES-256-GCM ile şifreli kart saklama; kayıtlı kartla tek tıkla ödeme. |
+| **Tekrarlayan ödeme** | Günlük/haftalık/aylık/yıllık planlar; kayıtlı karttan 3D'siz tahsilat, başarısız tahsilatta ayarlanabilir yeniden deneme, duraklatma ve iptal. |
+
+### Yönlendirme ve dayanıklılık
+
+| | |
+|---|---|
+| **Yönlendirme** | Öncelikli kurallar: kartın bankası, en düşük komisyon, son 24 saatin onay oranı, ağırlıklı dağıtım. BIN çözümleme, komisyon tabloları ve kuralları ödeme yapmadan deneyen simülatör. |
 | **Failover** | Bağlantı hatasında sıradaki POS denenir. Banka yanıtı belirsizse geçilmez; işlem önce sorgulanır, çifte çekim yapılmaz. |
-| **Akıllı yeniden deneme** | POS kaynaklı geçici redde (kart bankasına ulaşılamadı, sistem hatası…) ödeme bir kez başka POS'ta denenir. Kart kaynaklı redler tekrarlanmaz. |
+| **Akıllı yeniden deneme** | POS kaynaklı geçici redde (kart bankasına ulaşılamadı, sistem hatası…) ödeme bir kez başka POS'ta denenir. Kart kaynaklı redler kart ağı kuralları gereği tekrarlanmaz. |
+| **Mutabakat** | Sonucu belirsiz işlemler arka planda bankada sorgulanıp kapatılır. |
 | **Risk kuralları** | BIN, IP/CIDR, e-posta, kart kaynağı ve tutara göre engelleme ya da 3D zorunluluğu; kart, IP ve e-posta başına hız sınırı. |
-| **Kart kasası** | AES-256-GCM ile şifreli kart saklama, kayıtlı kartla tekrarlayan tahsilat. |
-| **Ödeme sayfası** | Barındırılan ödeme sayfası, ödeme linkleri, gömülebilir kart formu (JS SDK). Stripe ya da Adyen hesabıyla Google Pay ve Apple Pay. |
-| **SDK ve eklentiler** | Node.js, PHP, Python ve .NET istemcileri; WooCommerce, OpenCart 4, PrestaShop 8 ve Magento 2 eklentileri. |
-| **OpenAPI 3.1** | Tüm API [`apps/site/public/openapi.yaml`](apps/site/public/openapi.yaml) dosyasında tanımlı; istediğiniz dilde istemci üretilebilir. |
-| **Mutabakat** | Sonucu belirsiz işlemler arka planda bankada sorgulanıp kapatılır. HMAC imzalı webhook'lar, yeniden deneme. |
-| **Panel** | Üye işyeri paneli ve yönetim paneli; ekip, roller, TOTP ile iki adımlı doğrulama, denetim kaydı. |
+
+### Entegrasyon
+
+| | |
+|---|---|
+| **OpenAPI 3.1** | Tüm API [`openapi.yaml`](apps/site/public/openapi.yaml) dosyasında tanımlı ([canlı](https://paymentgateway.com.tr/openapi.yaml)); Postman'e aktarılabilir, istediğiniz dilde istemci üretilebilir. |
+| **SDK'lar** | Node.js / TypeScript, PHP, Python ve .NET istemcileri ([`sdks/`](sdks)); bağımlılıksız, yeniden deneme ve webhook imza doğrulaması dahil. |
+| **E-ticaret eklentileri** | WooCommerce, OpenCart 4, PrestaShop 8 ve Magento 2 ([`integrations/`](integrations)). |
+| **Webhook'lar** | HMAC-SHA256 imzalı ödeme ve tekrarlayan ödeme olayları; teslim edilemeyen olaylar 24 saate kadar artan aralıklarla yeniden gönderilir. |
+| **Yapay zekâ asistanları** | Doküman ve sağlayıcı kataloğu MCP sunucusu üzerinden Claude, Cursor ve VS Code'a açılır ([MCP](https://paymentgateway.com.tr/docs/mcp)). |
+
+### İşletim
+
+| | |
+|---|---|
+| **Üye işyeri paneli** | Ödemeler, iade ve iptal, POS hesapları, yönlendirme ve risk kuralları, kayıtlı kartlar, ödeme linkleri, API anahtarları, webhook'lar. |
+| **Raporlar** | Ciro, başarı oranı, komisyon ve net tutar; banka, kart türü ve taksit dağılımları; CSV dışa aktarım. |
+| **Ekip ve güvenlik** | Roller, TOTP ile iki adımlı doğrulama, denetim kaydı, OpenID Connect kimlik sunucusu. |
+| **Yönetim paneli** | Üye işyerleri, sağlayıcı sağlığı ve cevap süreleri, sistem durumu; işletimsel e-posta bildirimleri. |
+
+## Hızlı örnek
+
+```sh
+curl https://api.paymentgateway.com.tr/v1/checkout/sessions \
+  -H "Authorization: Bearer pgw_test_..." \
+  -H "Content-Type: application/json" \
+  -d '{"amount": 125000, "currency": "TRY", "merchantOrderId": "1042", "returnUrl": "https://magaza.example/sonuc"}'
+```
+
+Yanıttaki `url` adresine müşteriyi yönlendirin; sonuç webhook ile gelir. Kart verisini kendiniz toplamak isterseniz
+[`POST /v1/payments`](https://paymentgateway.com.tr/docs/payments) kullanın.
 
 ### Entegre kurumlar
 
