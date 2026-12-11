@@ -37,6 +37,9 @@ namespace PaymentGateway
         public Recurring Recurring { get; }
         public Bins Bins { get; }
 
+        /// <param name="apiKey">Panelden alınan API anahtarı (pgw_test_… / pgw_live_…).</param>
+        /// <param name="baseUrl">Varsayılan: https://api.paymentgateway.com.tr</param>
+        /// <param name="maxRetries">Ağ hatası, 429 ve 5xx yanıtlarında yeniden deneme sayısı.</param>
         /// <param name="httpClient">Kendi HttpClient'ınız (IHttpClientFactory ile). Verilmezse paylaşılan bir örnek kullanılır.</param>
         public PaymentGatewayClient(string apiKey, string? baseUrl = null, HttpClient? httpClient = null, int maxRetries = 2)
         {
