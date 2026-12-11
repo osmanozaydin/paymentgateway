@@ -19,7 +19,8 @@ adresindedir; bu depo aynı kodun tamamıdır.
 | **Failover** | Bağlantı hatasında sıradaki POS denenir. Banka yanıtı belirsizse geçilmez; işlem önce sorgulanır, çifte çekim yapılmaz. |
 | **Risk kuralları** | BIN, IP/CIDR, e-posta, kart kaynağı ve tutara göre engelleme ya da 3D zorunluluğu; kart, IP ve e-posta başına hız sınırı. |
 | **Kart kasası** | AES-256-GCM ile şifreli kart saklama, kayıtlı kartla tekrarlayan tahsilat. |
-| **Ödeme sayfası** | Barındırılan ödeme sayfası, ödeme linkleri, gömülebilir kart formu (JS SDK), WooCommerce eklentisi. |
+| **Ödeme sayfası** | Barındırılan ödeme sayfası, ödeme linkleri, gömülebilir kart formu (JS SDK). Stripe ya da Adyen hesabıyla Google Pay ve Apple Pay. |
+| **SDK ve eklentiler** | Node.js, PHP, Python ve .NET istemcileri; WooCommerce, OpenCart 4, PrestaShop 8 ve Magento 2 eklentileri. |
 | **Mutabakat** | Sonucu belirsiz işlemler arka planda bankada sorgulanıp kapatılır. HMAC imzalı webhook'lar, yeniden deneme. |
 | **Panel** | Üye işyeri paneli ve yönetim paneli; ekip, roller, TOTP ile iki adımlı doğrulama, denetim kaydı. |
 
@@ -85,8 +86,8 @@ Toplam **41 sağlayıcı** entegredir. Tablolardaki işlemler: tek çekim/taksit
 
 | Kurum | Kod | Taksit | İşlemler |
 |---|---|---|---|
-| Adyen | `adyen` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade |
-| Stripe | `stripe` | Tek çekim | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu |
+| Adyen | `adyen` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Google Pay / Apple Pay |
+| Stripe | `stripe` | Tek çekim | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu, Google Pay / Apple Pay |
 
 Güncel liste ve ayrıntılı işlem desteği [sağlayıcı matrisinde](https://paymentgateway.com.tr/docs/providers) listelenir.
 
@@ -139,7 +140,8 @@ backend/internal/api       Modüller: payments, routing, risk, accounts, cards, 
 apps/console               Üye işyeri ve yönetim paneli (Next.js)
 apps/site                  Tanıtım sitesi ve dokümantasyon (Next.js)
 deploy/selfhost            Docker Compose + Caddy kurulumu
-integrations/woocommerce   WooCommerce eklentisi
+integrations/              WooCommerce, OpenCart, PrestaShop, Magento eklentileri
+sdks/                      Node.js, PHP, Python, .NET istemcileri
 docs/ARCHITECTURE.md       Mimari notları
 ```
 

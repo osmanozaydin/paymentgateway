@@ -1,0 +1,26 @@
+<?php
+$_['heading_title']        = 'PaymentGateway.com.tr';
+$_['text_extension']       = 'Eklentiler';
+$_['text_home']            = 'Ana sayfa';
+$_['text_success']         = 'Ayarlar kaydedildi.';
+$_['text_edit']            = 'PaymentGateway.com.tr ayarları';
+$_['text_pgw']             = '<a href="https://paymentgateway.com.tr" target="_blank" rel="noopener">PaymentGateway.com.tr</a>';
+$_['text_test']            = 'Test';
+$_['text_live']            = 'Canlı';
+$_['text_all_zones']       = 'Tüm bölgeler';
+$_['text_webhook_help']    = 'Panel → Geliştirici → Webhook\'lar bölümünde bu adres için bir uç nokta oluşturun ve imza sırrını aşağıya girin:';
+$_['entry_status']         = 'Durum';
+$_['entry_title']          = 'Ödeme adımındaki başlık';
+$_['entry_mode']           = 'Mod';
+$_['entry_test_api_key']   = 'Test API anahtarı';
+$_['entry_live_api_key']   = 'Canlı API anahtarı';
+$_['entry_webhook_secret'] = 'Webhook imza sırrı';
+$_['entry_order_status']   = 'Ödeme alındığında sipariş durumu';
+$_['entry_failed_status']  = 'Ödeme başarısız olduğunda sipariş durumu';
+$_['entry_geo_zone']       = 'Bölge';
+$_['entry_sort_order']     = 'Sıralama';
+$_['button_save']          = 'Kaydet';
+$_['button_back']          = 'Geri';
+$_['error_permission']     = 'Bu eklentiyi değiştirme yetkiniz yok.';
+$_['error_api_key']        = 'Seçili mod için API anahtarı zorunlu.';
+$_['error_webhook_secret'] = 'Webhook imza sırrı zorunlu: ödeme sonucu bununla doğrulanır.';

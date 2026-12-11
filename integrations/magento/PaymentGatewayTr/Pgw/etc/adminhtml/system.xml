@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Config:etc/system_file.xsd">
+    <system>
+        <section id="payment">
+            <group id="pgw" translate="label comment" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
+                <label>PaymentGateway.com.tr</label>
+                <comment><![CDATA[Barındırılan güvenli ödeme sayfası: kart bilgisi mağazanıza uğramaz. Panel → Geliştirici → Webhook'lar bölümünde <code>https://MAGAZANIZ/pgw/webhook</code> adresi için bir uç nokta oluşturup imza sırrını aşağıya girin.]]></comment>
+                <field id="active" translate="label" type="select" sortOrder="1" showInDefault="1" showInWebsite="1">
+                    <label>Etkin</label>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="title" translate="label" type="text" sortOrder="2" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Başlık</label>
+                </field>
+                <field id="mode" translate="label" type="select" sortOrder="3" showInDefault="1" showInWebsite="1">
+                    <label>Mod</label>
+                    <source_model>PaymentGatewayTr\Pgw\Model\Source\Mode</source_model>
+                </field>
+                <field id="test_api_key" translate="label" type="obscure" sortOrder="4" showInDefault="1" showInWebsite="1">
+                    <label>Test API anahtarı</label>
+                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                </field>
+                <field id="live_api_key" translate="label" type="obscure" sortOrder="5" showInDefault="1" showInWebsite="1">
+                    <label>Canlı API anahtarı</label>
+                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                </field>
+                <field id="webhook_secret" translate="label" type="obscure" sortOrder="6" showInDefault="1" showInWebsite="1">
+                    <label>Webhook imza sırrı</label>
+                    <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
+                </field>
+                <field id="allowspecific" translate="label" type="allowspecific" sortOrder="7" showInDefault="1" showInWebsite="1">
+                    <label>İzin verilen ülkeler</label>
+                    <source_model>Magento\Payment\Model\Config\Source\Allspecificcountries</source_model>
+                </field>
+                <field id="specificcountry" translate="label" type="multiselect" sortOrder="8" showInDefault="1" showInWebsite="1">
+                    <label>Belirli ülkeler</label>
+                    <source_model>Magento\Directory\Model\Config\Source\Country</source_model>
+                    <depends><field id="allowspecific">1</field></depends>
+                </field>
+                <field id="sort_order" translate="label" type="text" sortOrder="9" showInDefault="1" showInWebsite="1">
+                    <label>Sıralama</label>
+                </field>
+            </group>
+        </section>
+    </system>
+</config>

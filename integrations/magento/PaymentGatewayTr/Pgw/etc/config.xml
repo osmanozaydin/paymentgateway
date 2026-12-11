@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Store:etc/config.xsd">
+    <default>
+        <payment>
+            <pgw>
+                <active>0</active>
+                <model>PaymentGatewayTr\Pgw\Model\Pgw</model>
+                <title>Kredi / Banka Kartı</title>
+                <mode>test</mode>
+                <order_status>pending_payment</order_status>
+                <payment_action>authorize</payment_action>
+                <test_api_key backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
+                <live_api_key backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
+                <webhook_secret backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>
+                <allowspecific>0</allowspecific>
+                <sort_order>10</sort_order>
+            </pgw>
+        </payment>
+    </default>
+</config>

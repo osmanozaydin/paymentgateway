@@ -102,7 +102,8 @@ type Eligibility struct {
 func (rt *Runtime) Eligible(e Eligibility) (bool, string) {
 	a := rt.Account
 	// Sigorta (ilk 8 / son 4) tahsilatında 3D Secure yoktur; hesabın 3D politikası bu yönteme uygulanmaz.
-	if e.Capability == vpos.CapInsuranceSale {
+	// Cüzdan ödemesi (Google Pay / Apple Pay) cihazda doğrulanır; hesabın 3D politikası bu yönteme de uygulanmaz.
+	if e.Capability == vpos.CapInsuranceSale || e.Capability == vpos.CapWallet {
 		e.IgnoreSecure = true
 	}
 	switch {

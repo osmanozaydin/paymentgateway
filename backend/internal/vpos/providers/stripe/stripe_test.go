@@ -131,3 +131,53 @@ func TestFollowUpsAndSearch(t *testing.T) {
 		t.Fatalf("sipariş no ile arama: %+v %v", r, f.URLs())
 	}
 }
+
+func TestWallet(t *testing.T) {
+	f := &testkit.Fake{Resp: map[string]string{
+		"/v1/payment_intents":        `{"id":"pi_w","status":"succeeded","amount":5000,"currency":"usd","metadata":{"order_id":"PGW"}}`,
+		"/v1/account":                `{"id":"acct_1","country":"ie"}`,
+		"/v1/payment_method_domains": `{"data":[]}`,
+	}}
+	a := &Adapter{}
+	req := &vpos.ThreeDSRequest{PaymentRequest: vpos.PaymentRequest{OrderID: "PGW", Amount: 5000, Currency: vpos.USD, Installment: 1, Kind: "sale",
+		Wallet: &vpos.WalletToken{Type: vpos.WalletApplePay, Token: "pm_1AbcdEFGhij"}}, CallbackURL: "https://api.test/cb"}
+	b, fail := a.Begin3DS(context.Background(), env(f, "sk_test_x"), req)
+	if fail != nil || b.Init.URL != "https://api.test/cb" {
+		t.Fatalf("cüzdan ödemesi hemen sonuçlanmalı: %+v %+v", b, fail)
+	}
+	v := form(f.Last())
+	if v.Get("payment_method") != "pm_1AbcdEFGhij" || v.Get("payment_method_data[card][number]") != "" || v.Get("payment_method_options[card][request_three_d_secure]") != "automatic" || v.Get("metadata[wallet]") != "apple_pay" {
+		t.Fatalf("cüzdan gövdesi: %v", v)
+	}
+	req.Wallet = &vpos.WalletToken{Type: vpos.WalletGooglePay, Token: "tok_1Abcdefgh"}
+	a.Begin3DS(context.Background(), env(f, "sk_test_x"), req)
+	if v := form(f.Last()); v.Get("payment_method_data[card][token]") != "tok_1Abcdefgh" || v.Get("payment_method") != "" {
+		t.Fatalf("Google Pay jetonu: %v", v)
+	}
+	req.Wallet.Token = "4242424242424242"
+	if _, r := a.Begin3DS(context.Background(), env(f, "sk_test_x"), req); r == nil || r.ErrorKind != vpos.ErrConfig {
+		t.Fatalf("geçersiz jeton reddedilmeli: %+v", r)
+	}
+
+	e := env(f, "sk_test_wallet")
+	if _, err := a.WalletConfig(context.Background(), e, vpos.WalletQuery{Domain: "api.test"}); err != vpos.ErrWalletOff {
+		t.Fatalf("yayınlanabilir anahtar yoksa cüzdan kapalı olmalı: %v", err)
+	}
+	e.Creds["publishableKey"] = "pk_live_x"
+	if _, err := a.WalletConfig(context.Background(), e, vpos.WalletQuery{}); err == nil {
+		t.Fatal("test ortamında canlı yayınlanabilir anahtar reddedilmeli")
+	}
+	e.Creds["publishableKey"] = "pk_test_abc"
+	cfg, err := a.WalletConfig(context.Background(), e, vpos.WalletQuery{Domain: "api.test"})
+	if err != nil || cfg.Public["publishableKey"] != "pk_test_abc" || cfg.Public["country"] != "IE" || cfg.Public["secretKey"] != nil {
+		t.Fatalf("cüzdan ayarı: %+v %v", cfg, err)
+	}
+	if f.Paths[len(f.Paths)-1] != "/v1/payment_method_domains" || form(f.Last()).Get("domain_name") != "api.test" {
+		t.Fatalf("alan adı kaydedilmeli: %v %s", f.Paths, f.Last())
+	}
+	n := len(f.Paths)
+	a.WalletConfig(context.Background(), e, vpos.WalletQuery{Domain: "api.test"})
+	if len(f.Paths) != n {
+		t.Fatalf("hesap ve alan adı önbellekten gelmeli: %v", f.Paths[n:])
+	}
+}

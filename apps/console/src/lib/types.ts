@@ -89,7 +89,7 @@ export interface CredentialField {
   default?: string;
 }
 
-export type Capability = "sale" | "sale3d" | "preauth" | "preauth3d" | "postauth" | "cancel" | "refund" | "search" | "pointsSale" | "pointsRefund" | "pointsInquiry" | "insuranceSale";
+export type Capability = "sale" | "sale3d" | "preauth" | "preauth3d" | "postauth" | "cancel" | "refund" | "search" | "pointsSale" | "pointsRefund" | "pointsInquiry" | "insuranceSale" | "wallet";
 
 export interface ProviderDef {
   code: string;

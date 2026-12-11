@@ -33,9 +33,16 @@ func (a *Adapter) Definition() vpos.Definition {
 			{Key: "apiKey", Label: "API anahtarı (X-API-Key)", Secret: true, Required: true, Type: "password"},
 			{Key: "merchantAccount", Label: "Merchant account", Required: true, Placeholder: "SirketECOM"},
 			{Key: "liveUrlPrefix", Label: "Canlı URL öneki", Help: "Yalnızca canlı ortam: Customer Area → Developers → API URLs'teki önek (ör. 1797a841fbb37ca7-AdyenDemo)."},
+			{Key: "clientKey", Label: "Client key (test_ / live_)", Placeholder: "test_…",
+				Help: "Google Pay ve Apple Pay için gerekli: Customer Area → Developers → API credentials → Client settings. Ödeme sayfasının adresini (https://api.paymentgateway.com.tr) izin verilen kaynaklara ekleyin."},
+			{Key: "liveRegion", Label: "Canlı bölge", Type: "select", Default: "live", Options: []vpos.FieldOption{
+				{Value: "live", Label: "Avrupa (live)"}, {Value: "live-us", Label: "ABD (live-us)"}, {Value: "live-au", Label: "Avustralya (live-au)"},
+				{Value: "live-apse", Label: "Asya-Pasifik (live-apse)"}, {Value: "live-in", Label: "Hindistan (live-in)"}},
+				Help: "Yalnızca canlı ortamda cüzdan bileşeninin bağlanacağı Adyen bölgesi."},
 		},
-		Capabilities: []vpos.Capability{vpos.CapSale, vpos.CapSale3D, vpos.CapPreauth, vpos.CapPreauth3D, vpos.CapPostauth, vpos.CapCancel, vpos.CapRefund},
+		Capabilities: []vpos.Capability{vpos.CapSale, vpos.CapSale3D, vpos.CapPreauth, vpos.CapPreauth3D, vpos.CapPostauth, vpos.CapCancel, vpos.CapRefund, vpos.CapWallet},
 		Notes: []string{
+			"Google Pay ve Apple Pay: client key girildiğinde ödeme sayfasında Adyen'in cüzdan bileşenleriyle gösterilir. Apple Pay için ödeme sayfasının alan adı Adyen Customer Area'da Apple Pay alan adı olarak kaydedilmelidir.",
 			"Şifresiz kart verisiyle ödeme için Adyen hesabınızda ham kart verisi (raw card data) yetkisi açılmalıdır.",
 			"Ön provizyon kapama, iptal ve iade Adyen'de asenkrondur: istek kabul edildiğinde onaylı sayılır, nadir görülen sonradan ret Adyen panelinde/webhook'ta görünür.",
 			"Adyen'de işlem sorgulama API'si olmadığından belirsiz kalan ödemeler Adyen panelinden kontrol edilmelidir.",
@@ -147,8 +154,20 @@ func validate(req *vpos.PaymentRequest) error {
 		return &vpos.ConfigError{Msg: "Desteklenmeyen para birimi: " + string(req.Currency)}
 	case req.Installment < 1 || req.Installment > 12:
 		return &vpos.ConfigError{Msg: "Geçersiz taksit sayısı"}
+	case req.Wallet != nil && (len(req.Wallet.Token) < 20 || len(req.Wallet.Token) > 20000):
+		return &vpos.ConfigError{Msg: "Adyen cüzdan jetonu geçersiz"}
+	case req.Wallet != nil && req.Wallet.Type != vpos.WalletGooglePay && req.Wallet.Type != vpos.WalletApplePay:
+		return &vpos.ConfigError{Msg: "Desteklenmeyen cüzdan: " + string(req.Wallet.Type)}
 	}
 	return nil
+}
+
+// walletMethod cüzdan jetonunu Adyen paymentMethod nesnesine çevirir.
+func walletMethod(w *vpos.WalletToken) map[string]any {
+	if w.Type == vpos.WalletApplePay {
+		return map[string]any{"type": "applepay", "applePayToken": w.Token}
+	}
+	return map[string]any{"type": "googlepay", "googlePayToken": w.Token}
 }
 
 func payBody(env *vpos.Env, req *vpos.PaymentRequest, mAcc string, secure bool, returnURL string) map[string]any {
@@ -170,6 +189,11 @@ func payBody(env *vpos.Env, req *vpos.PaymentRequest, mAcc string, secure bool, 
 		"paymentMethod":      map[string]any{"type": "scheme", "number": req.Card.Number, "expiryMonth": mm, "expiryYear": yy, "cvc": req.Card.CVV, "holderName": req.Card.Holder},
 		"authenticationData": map[string]any{"attemptAuthentication": auth},
 		"returnUrl":          nzs(returnURL, "https://localhost/return"),
+	}
+	if req.Wallet != nil {
+		// Cüzdan: kart alanları yerine jeton; doğrulama cihazda yapılır, ek 3D'ye yalnızca banka isterse yönlendirilir.
+		b["paymentMethod"] = walletMethod(req.Wallet)
+		delete(b, "authenticationData")
 	}
 	if req.Customer.IP != "" {
 		b["shopperIP"] = req.Customer.IP
@@ -335,4 +359,56 @@ func (a *Adapter) Refund(ctx context.Context, env *vpos.Env, req *vpos.RefundReq
 		return vpos.Unsupported("puan iade")
 	}
 	return a.modify(ctx, env, req.FollowUp, "refunds", req.Amount, true)
+}
+
+var clientKeyRe = regexp.MustCompile(`^(test|live)_[A-Za-z0-9]{10,64}$`)
+
+// WalletConfig Adyen Web cüzdan bileşenleri (Google Pay, Apple Pay) için client key'i ve bu ödeme için
+// Adyen'in döndüğü cüzdan yöntemlerini (POST /paymentMethods) verir. Yanıtta gizli bilgi yoktur.
+func (a *Adapter) WalletConfig(ctx context.Context, env *vpos.Env, q vpos.WalletQuery) (*vpos.WalletConfig, error) {
+	ck := strings.TrimSpace(env.Creds["clientKey"])
+	if ck == "" {
+		return nil, vpos.ErrWalletOff
+	}
+	if !clientKeyRe.MatchString(ck) || strings.HasPrefix(ck, "test_") != (env.Environment == vpos.EnvTest) {
+		return nil, &vpos.ConfigError{Msg: "Adyen client key test_/live_ ile başlamalı ve hesabın ortamıyla uyuşmalı"}
+	}
+	mAcc, err := merchant(env)
+	if err != nil {
+		return nil, err
+	}
+	country := strings.ToUpper(nzs(q.Country, "TR"))
+	m, err := call(ctx, env, "/paymentMethods", map[string]any{
+		"merchantAccount": mAcc, "channel": "Web", "countryCode": country, "shopperLocale": nzs(q.Lang, "tr-TR"),
+		"amount": map[string]any{"currency": string(q.Currency), "value": q.Amount},
+	}, "")
+	if err != nil {
+		return nil, err
+	}
+	if e := apiError(m); e != nil {
+		return nil, &vpos.ConfigError{Msg: "Adyen ödeme yöntemleri okunamadı: " + e.Message}
+	}
+	var methods []any
+	var types []vpos.WalletType
+	for _, pm := range vpos.JList(m, "paymentMethods") {
+		switch vpos.JStr(pm, "type") {
+		case "googlepay", "paywithgoogle":
+			methods, types = append(methods, pm), append(types, vpos.WalletGooglePay)
+		case "applepay":
+			methods, types = append(methods, pm), append(types, vpos.WalletApplePay)
+		}
+	}
+	if len(types) == 0 {
+		return nil, vpos.ErrWalletOff
+	}
+	envName := "test"
+	if env.Environment != vpos.EnvTest {
+		envName = nzs(env.Creds["liveRegion"], "live")
+		if !regexp.MustCompile(`^live(-[a-z]+)?$`).MatchString(envName) {
+			envName = "live"
+		}
+	}
+	return &vpos.WalletConfig{Provider: "adyen", Types: types, Public: map[string]any{
+		"clientKey": ck, "environment": envName, "countryCode": country, "paymentMethodsResponse": map[string]any{"paymentMethods": methods},
+	}}, nil
 }

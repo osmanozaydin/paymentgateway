@@ -15,6 +15,7 @@ export const CAP_LABELS: Record<Capability, string> = {
   pointsRefund: "Puan İade",
   pointsInquiry: "Puan Sorgulama",
   insuranceSale: "Sigorta (İlk 8 / Son 4)",
+  wallet: "Google Pay / Apple Pay",
 };
 
 export const ALL_CAPS = Object.keys(CAP_LABELS) as Capability[];

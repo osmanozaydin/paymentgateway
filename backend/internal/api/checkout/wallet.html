@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Google Pay / Apple Pay</title>
+<style nonce="{{.Nonce}}">
+html,body{margin:0;background:transparent;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#w{display:grid;gap:10px}
+#w > div{min-height:48px}
+.adyen-checkout__applepay__button,.adyen-checkout__paywithgoogle,.gpay-card-info-container,.gpay-button{width:100% !important}
+</style>
+</head>
+<body>
+<div id="w"></div>
+<script nonce="{{.Nonce}}">
+(function(){
+  // Bu çerçeve yalnızca ödeme sayfasının içinde (aynı köken) çalışır. Cüzdandan alınan jeton sunucuya gönderilir;
+  // sonuç (3D yönlendirmesi, başarı adresi ya da hata) ana sayfaya postMessage ile iletilir, sayfa geçişini ana sayfa yapar.
+  var C = {{.Config}};
+  var ADYEN_VERSION = '5.68.0';
+  var box = document.getElementById('w');
+  var shown = 0, pending = 0;
+
+  function tell(msg){ msg.source = 'pgw-wallet'; if(parent !== window){ parent.postMessage(msg, location.origin); } }
+  function size(){ tell({type:'resize', height: document.documentElement.scrollHeight}); }
+  function ready(){ shown++; tell({type:'ready', height: document.documentElement.scrollHeight}); }
+  function settle(){ if(--pending <= 0 && !shown){ tell({type:'none'}); } }
+
+  if(!C || !C.options || !C.options.length || !C.token){ tell({type:'none'}); return; }
+
+  function load(src, cb, fail){
+    var s = document.createElement('script'); s.src = src; s.async = true;
+    s.onload = cb; s.onerror = fail || settle; document.head.appendChild(s);
+  }
+  function css(href){ var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); }
+  function slot(){ var d = document.createElement('div'); box.appendChild(d); return d; }
+
+  function pay(accountId, type, token){
+    return fetch('/c/' + encodeURIComponent(C.token) + '/pay', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({wallet: {type: type, token: token}, accountId: accountId})
+    }).then(function(r){ return r.json().then(function(j){ return {ok: r.ok, j: j}; }); });
+  }
+  // handle sonucu ana sayfaya iletir; ödeme ilerlediyse true döner.
+  function handle(x){
+    var j = x.j || {};
+    if(!x.ok){
+      var m = (j.error && j.error.message) || 'Ödeme başlatılamadı';
+      if(j.error && j.error.details){ var v = Object.keys(j.error.details).map(function(k){ return j.error.details[k]; }); if(v.length){ m = v[0]; } }
+      tell({type:'error', message: m}); return false;
+    }
+    if(j.nextAction){ tell({type:'next', nextAction: j.nextAction}); return true; }
+    if(j.redirectTo){ tell({type:'redirect', url: j.redirectTo, status: j.status, paymentId: j.paymentId}); return true; }
+    tell({type:'error', message: j.error || 'Ödeme tamamlanamadı'}); return false;
+  }
+  function netErr(){ tell({type:'error', message:'Bağlantı hatası. Lütfen tekrar deneyin.'}); }
+
+  // ---- Stripe: Payment Request düğmesi (Apple Pay / Google Pay) ----
+  function stripe(o){
+    pending++;
+    load('https://js.stripe.com/v3/', function(){
+      try {
+        var st = window.Stripe(o.public.publishableKey, {locale: 'tr'});
+        var pr = st.paymentRequest({
+          country: o.public.country || 'US', currency: String(C.currency).toLowerCase(),
+          total: {label: C.label || 'Ödeme', amount: C.amount}, disableWallets: ['link', 'browserCard']
+        });
+        pr.canMakePayment().then(function(r){
+          if(r && (r.applePay || r.googlePay)){
+            st.elements().create('paymentRequestButton', {paymentRequest: pr, style: {paymentRequestButton: {type: 'default', theme: 'dark', height: '48px'}}}).mount(slot());
+            ready();
+          }
+          settle();
+        }, settle);
+        pr.on('paymentmethod', function(ev){
+          var type = ev.walletName === 'applePay' ? 'apple_pay' : 'google_pay';
+          pay(o.accountId, type, ev.paymentMethod.id).then(function(x){
+            var ok = x.ok && !(x.j && x.j.error);
+            ev.complete(ok ? 'success' : 'fail');
+            handle(x);
+          }, function(){ ev.complete('fail'); netErr(); });
+        });
+      } catch(e){ settle(); }
+    });
+  }
+
+  // ---- Adyen: Adyen Web cüzdan bileşenleri ----
+  function adyen(o){
+    var p = o.public || {};
+    if(!/^(test|live(-[a-z]+)?)$/.test(p.environment || '')){ return; }
+    var base = 'https://checkoutshopper-' + p.environment + '.adyen.com/checkoutshopper/sdk/' + ADYEN_VERSION + '/';
+    pending++;
+    css(base + 'adyen.css');
+    load(base + 'adyen.js', function(){
+      window.AdyenCheckout({
+        environment: p.environment, clientKey: p.clientKey, locale: 'tr-TR', countryCode: p.countryCode || 'TR',
+        amount: {value: C.amount, currency: C.currency}, paymentMethodsResponse: p.paymentMethodsResponse,
+        onSubmit: function(state, comp){
+          var pm = (state && state.data && state.data.paymentMethod) || {};
+          var type = pm.type === 'applepay' ? 'apple_pay' : 'google_pay';
+          var token = pm.googlePayToken || pm.applePayToken;
+          if(!token){ tell({type:'error', message:'Cüzdandan ödeme bilgisi alınamadı'}); return; }
+          pay(o.accountId, type, token).then(function(x){ if(!handle(x) && comp && comp.setStatus){ comp.setStatus('ready'); } }, netErr);
+        },
+        onError: function(){}
+      }).then(function(checkout){
+        var list = (p.paymentMethodsResponse && p.paymentMethodsResponse.paymentMethods) || [];
+        var waits = list.length;
+        if(!waits){ settle(); return; }
+        list.forEach(function(m){
+          var c = checkout.create(m.type, {buttonType: m.type === 'applepay' ? 'plain' : 'pay', buttonColor: 'black', buttonSizeMode: 'fill'});
+          c.isAvailable().then(function(){ c.mount(slot()); ready(); }, function(){}).then(function(){ if(--waits === 0){ settle(); } });
+        });
+      }, settle);
+    });
+  }
+
+  C.options.forEach(function(o){
+    if(o.provider === 'stripe'){ stripe(o); }
+    else if(o.provider === 'adyen'){ adyen(o); }
+  });
+  if(!pending){ tell({type:'none'}); }
+  if(window.ResizeObserver){ new ResizeObserver(size).observe(document.body); }
+})();
+</script>
+</body>
+</html>

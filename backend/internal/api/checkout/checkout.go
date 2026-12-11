@@ -13,6 +13,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -37,12 +38,17 @@ var pageHTML string
 //go:embed pgw.js
 var pgwJS string
 
+//go:embed wallet.html
+var walletHTML string
+
+var walletTmpl = template.Must(template.New("wallet").Parse(walletHTML))
+
 var pageTmpl = template.Must(template.New("page").Parse(pageHTML))
 
 // embedResultHTML: JS SDK ile gömülü (iframe) formda 3D Secure dönüşünün sonucunu üst pencereye bildiren köprü
 // sayfası. Sayfa hiçbir yere yönlendirmez; yalnızca postMessage gönderir, pgw.js bunu dinler.
 const embedResultHTML = `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Ödeme sonucu</title>
-<style nonce="{{.Nonce}}">body{margin:0;display:grid;place-items:center;min-height:100vh;font-family:ui-sans-serif,system-ui,sans-serif;color:#64748b;background:#f4f6fb}</style>
+<style nonce="{{.Nonce}}">body{margin:0;display:grid;place-items:center;min-height:100vh;font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#5d594f;background:#f4f2ec}</style>
 </head><body>Sonuç bildiriliyor…
 <script nonce="{{.Nonce}}">
 parent.postMessage({source:'pgw',type:'result',status:{{.Status}},paymentId:{{.PaymentID}},orderId:{{.OrderID}},error:{{.Error}}}, '*');
@@ -95,22 +101,23 @@ type SessionInput struct {
 	Mode            string         `json:"mode"`
 	SaveCard        bool           `json:"saveCard"`    // ödeme onaylanınca kart customerRef için kaydedilir (sayfada müşteriye bildirilir)
 	CustomerRef     string         `json:"customerRef"` // saveCard için zorunlu
-	Embed           bool           `json:"embed"`        // JS SDK ile iframe içine gömülecekse true: sonuç tam sayfa yönlendirme yerine postMessage ile bildirilir
+	Embed           bool           `json:"embed"`       // JS SDK ile iframe içine gömülecekse true: sonuç tam sayfa yönlendirme yerine postMessage ile bildirilir
 }
 
 // Module kernel.Module.
 type Module struct {
-	db      dbx.Querier
-	pay     *payments.Service
-	payMod  *payments.Module
-	bins    *bins.Index
-	routing *routing.Service
-	names   MerchantNames
-	log     *slog.Logger
-	baseURL string
-	auth    *authn.Authenticator
+	applePayFile []byte // Apple Pay alan adı doğrulama dosyası (isteğe bağlı)
+	db           dbx.Querier
+	pay          *payments.Service
+	payMod       *payments.Module
+	bins         *bins.Index
+	routing      *routing.Service
+	names        MerchantNames
+	log          *slog.Logger
+	baseURL      string
+	auth         *authn.Authenticator
 
-	mu       sync.Mutex
+	mu        sync.Mutex
 	instCache map[string]instEntry
 }
 
@@ -264,18 +271,20 @@ func (m *Module) installments(ctx context.Context, s *Session, bin string) ([]In
 // ---------- Ödeme ----------
 
 type payRequest struct {
-	Card        payments.CardInput `json:"card"`
-	Installment int                `json:"installment"`
-	Email       string             `json:"email"`
-	Name        string             `json:"name"`
+	Card        payments.CardInput    `json:"card"`
+	Wallet      *payments.WalletInput `json:"wallet"`
+	AccountID   string                `json:"accountId"` // cüzdan ödemesinde jetonun ait olduğu hesap (wallet çerçevesinden)
+	Installment int                   `json:"installment"`
+	Email       string                `json:"email"`
+	Name        string                `json:"name"`
 }
 
 type payResponse struct {
-	Status     string                `json:"status"`
-	PaymentID  string                `json:"paymentId,omitempty"`
-	NextAction *payments.NextAction  `json:"nextAction,omitempty"`
-	Error      string                `json:"error,omitempty"`
-	RedirectTo string                `json:"redirectTo,omitempty"`
+	Status     string               `json:"status"`
+	PaymentID  string               `json:"paymentId,omitempty"`
+	NextAction *payments.NextAction `json:"nextAction,omitempty"`
+	Error      string               `json:"error,omitempty"`
+	RedirectTo string               `json:"redirectTo,omitempty"`
 }
 
 func (m *Module) doPay(ctx context.Context, s *Session, ip string, in payRequest) (*payResponse, error) {
@@ -297,6 +306,13 @@ func (m *Module) doPay(ctx context.Context, s *Session, ip string, in payRequest
 	}
 	installment := maxInt(in.Installment, 1)
 	amount := s.Amount
+	if in.Wallet != nil {
+		// Cüzdan jetonu yalnızca ödeme sayfasının sunduğu hesaplardan birine ait olabilir; tek çekim.
+		installment, in.Card = 1, payments.CardInput{}
+		if !m.walletAccountAllowed(ctx, s, in.AccountID) {
+			return nil, httpx.Unprocessable(map[string]string{"accountId": "bu ödeme için cüzdan hesabı geçersiz"})
+		}
+	}
 	if installment > 1 {
 		if opts, _, err := m.installments(ctx, s, in.Card.Number); err != nil {
 			m.log.Warn("taksit farkı hesaplanamadı; tutar değiştirilmeden devam ediliyor", "session", s.ID, "err", err)
@@ -311,7 +327,8 @@ func (m *Module) doPay(ctx context.Context, s *Session, ip string, in payRequest
 	}
 	res, err := m.pay.Create(ctx, payments.Actor{MerchantID: s.MerchantID, Mode: s.Mode, IP: ip, By: "checkout", CheckoutSessionID: s.ID}, payments.CreateInput{
 		Amount: amount, Currency: s.Currency, Installment: installment, Card: in.Card, MerchantOrderID: s.MerchantOrderID, Description: s.Description,
-		Customer: cust, ReturnURL: s.ReturnURL, Metadata: s.Metadata, SaveCard: s.SaveCard, CustomerRef: s.CustomerRef,
+		Customer: cust, ReturnURL: s.ReturnURL, Metadata: s.Metadata, SaveCard: s.SaveCard && in.Wallet == nil, CustomerRef: s.CustomerRef,
+		Wallet: in.Wallet, AccountID: walletAccount(in),
 	})
 	if err != nil {
 		return nil, err
@@ -470,6 +487,8 @@ func (m *Module) Routes(r *httpx.Router) {
 	r.POST("/c/{token}/pay", m.payHandler, noStore)
 	r.GET("/c/{token}/done", m.donePage, pageHeaders)
 	r.GET("/c/{token}/embed-result", m.embedResultPage, pageHeaders)
+	r.GET("/c/{token}/wallet", m.walletPage, pageHeaders)
+	r.GET("/.well-known/apple-developer-merchantid-domain-association", m.applePayDomainFile)
 
 	// Gömülü form JS SDK'sı: https://pay.<alan-adınız>/pgw.js
 	r.GET("/pgw.js", func(w http.ResponseWriter, req *http.Request) error {
@@ -509,7 +528,7 @@ func frameSecurity(w http.ResponseWriter, nonce string, embed bool, returnURL st
 			ancestors = origin
 		}
 	}
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors "+ancestors)
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; img-src 'self' data:; frame-src 'self'; base-uri 'none'; frame-ancestors "+ancestors)
 	if ancestors == "'none'" {
 		w.Header().Set("X-Frame-Options", "DENY") // eski tarayıcılar için ek güvence; CSP'yi destekleyenlerde frame-ancestors üstün gelir
 	}
@@ -552,6 +571,7 @@ func (m *Module) page(w http.ResponseWriter, req *http.Request) error {
 		"Nonce": nonce, "Token": s.Token, "Merchant": m.names.DisplayName(req.Context(), s.MerchantID), "Amount": FormatMoney(s.Amount, s.Currency),
 		"AmountMinor": s.Amount, "Currency": s.Currency, "Description": s.Description, "Order": s.MerchantOrderID, "Mode": s.Mode,
 		"Error": req.URL.Query().Get("error"), "Expires": s.ExpiresAt.Format("15:04"), "MaxInst": s.MaxInstallment, "SaveCard": s.SaveCard, "Embed": s.Embed,
+		"Wallets": !s.Embed && m.walletsPossible(req.Context(), s),
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	return pageTmpl.Execute(w, data)
@@ -640,4 +660,97 @@ func FormatMoney(minor int64, currency string) string {
 		b.WriteRune(c)
 	}
 	return fmt.Sprintf("%s,%02d %s", b.String(), frac, sym)
+}
+
+func walletAccount(in payRequest) string {
+	if in.Wallet == nil {
+		return ""
+	}
+	return in.AccountID
+}
+
+func (m *Module) walletQuery(s *Session) vpos.WalletQuery {
+	host := ""
+	if u, err := url.Parse(m.baseURL); err == nil {
+		host = u.Hostname()
+	}
+	return vpos.WalletQuery{Domain: host, Amount: s.Amount, Currency: vpos.Currency(s.Currency), Country: "TR", Lang: "tr-TR"}
+}
+
+// walletsPossible ödeme sayfasında cüzdan çerçevesinin açılıp açılmayacağına karar verir (ağ çağrısı yapmaz:
+// yalnızca cüzdan destekli bir hesabın varlığına bakar; asıl ayarlar çerçeve yüklenirken alınır).
+func (m *Module) walletsPossible(ctx context.Context, s *Session) bool {
+	return m.pay.HasWalletAccount(ctx, s.MerchantID, s.Mode)
+}
+
+func (m *Module) walletAccountAllowed(ctx context.Context, s *Session, accountID string) bool {
+	if accountID == "" || s.Embed {
+		return false
+	}
+	for _, o := range m.pay.WalletOptions(ctx, s.MerchantID, s.Mode, m.walletQuery(s)) {
+		if o.AccountID == accountID {
+			return true
+		}
+	}
+	return false
+}
+
+// walletCSP cüzdan çerçevesinin güvenlik kuralıdır. Stripe.js, Adyen Web ve Google Pay betikleri ile kendi
+// çerçevelerine izin verir; ana ödeme formundan ayrı tutulduğu için kart formunun sıkı kuralı gevşetilmez.
+// Çerçeve yalnızca aynı kökenden (ödeme sayfası) gömülebilir.
+func walletCSP(nonce string) string {
+	return "default-src 'none'; " +
+		"script-src 'nonce-" + nonce + "' https://js.stripe.com https://*.adyen.com https://pay.google.com; " +
+		"style-src 'self' 'unsafe-inline' https://*.adyen.com; " +
+		"frame-src https://js.stripe.com https://hooks.stripe.com https://*.adyen.com https://pay.google.com; " +
+		"connect-src 'self' https://api.stripe.com https://*.adyen.com https://pay.google.com https://google.com; " +
+		"img-src 'self' data: https://*.stripe.com https://*.adyen.com https://www.gstatic.com https://pay.google.com; " +
+		"font-src https://*.adyen.com; base-uri 'none'; frame-ancestors 'self'"
+}
+
+// walletPage ödeme sayfasının içine gömülen Google Pay / Apple Pay çerçevesidir. Sunulabilecek cüzdan yoksa
+// boş bir sayfa döner ve ana sayfaya "none" bildirilir.
+func (m *Module) walletPage(w http.ResponseWriter, req *http.Request) error {
+	nonce := nonceFrom(req.Context())
+	w.Header().Set("Content-Security-Policy", walletCSP(nonce))
+	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+	w.Header().Set("Permissions-Policy", "payment=(self)")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	s, err := m.byToken(req.Context(), req.PathValue("token"))
+	var opts []payments.WalletOption
+	if err == nil && s.Status == "open" && !s.Embed {
+		opts = m.pay.WalletOptions(req.Context(), s.MerchantID, s.Mode, m.walletQuery(s))
+	}
+	cfg := map[string]any{"options": opts}
+	token, label := "", ""
+	if err == nil {
+		token, label = s.Token, m.names.DisplayName(req.Context(), s.MerchantID)
+		cfg["amount"], cfg["currency"] = s.Amount, s.Currency
+	}
+	cfg["token"], cfg["label"] = token, label
+	b, _ := json.Marshal(cfg)
+	return walletTmpl.Execute(w, map[string]any{"Nonce": nonce, "Config": template.JS(b)})
+}
+
+// LoadApplePayDomainFile Apple Pay alan adı doğrulama dosyasını yükler (bkz. PGW_APPLE_PAY_DOMAIN_FILE).
+func (m *Module) LoadApplePayDomainFile(path string) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if len(b) == 0 || len(b) > 64<<10 {
+		return fmt.Errorf("dosya boş ya da çok büyük")
+	}
+	m.applePayFile = b
+	return nil
+}
+
+func (m *Module) applePayDomainFile(w http.ResponseWriter, _ *http.Request) error {
+	if len(m.applePayFile) == 0 {
+		return httpx.NotFound("bulunamadı")
+	}
+	w.Header().Set("Content-Type", "text/plain")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, err := w.Write(m.applePayFile)
+	return err
 }

@@ -98,6 +98,7 @@ func ImplementedCapabilities(p Provider) map[Capability]bool {
 	_, refund := p.(Refunder)
 	_, search := p.(Searcher)
 	_, points := p.(PointsInquirer)
+	_, wallet := p.(WalletConfigurer)
 	caps[CapSale] = seller
 	caps[CapPreauth] = seller
 	caps[CapSale3D] = tds
@@ -111,6 +112,7 @@ func ImplementedCapabilities(p Provider) map[Capability]bool {
 	caps[CapPointsSale] = seller || tds
 	caps[CapPointsRefund] = refund
 	caps[CapInsuranceSale] = seller
+	caps[CapWallet] = tds && wallet
 	return caps
 }
 

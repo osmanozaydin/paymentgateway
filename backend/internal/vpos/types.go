@@ -45,10 +45,13 @@ const (
 	CapPointsInquiry Capability = "pointsInquiry" // Puan sorgulama
 	// CapInsuranceSale: kartın yalnızca ilk 8 / son 4 hanesi ve kart sahibinin TCKN/VKN/YKN'si ile tahsilat (sigorta sektörü).
 	CapInsuranceSale Capability = "insuranceSale"
+	// CapWallet: Google Pay / Apple Pay ile ödeme. Kart numarası yerine cüzdanın sağlayıcıya özel ödeme jetonu gönderilir;
+	// akış 3D yolunu kullanır (sağlayıcı ek doğrulama isterse müşteri yönlendirilir, istemezse sonuç hemen kesinleşir).
+	CapWallet Capability = "wallet"
 )
 
 var AllCapabilities = []Capability{
-	CapSale, CapSale3D, CapPreauth, CapPreauth3D, CapPostauth, CapCancel, CapRefund, CapSearch, CapPointsSale, CapPointsRefund, CapPointsInquiry, CapInsuranceSale,
+	CapSale, CapSale3D, CapPreauth, CapPreauth3D, CapPostauth, CapCancel, CapRefund, CapSearch, CapPointsSale, CapPointsRefund, CapPointsInquiry, CapInsuranceSale, CapWallet,
 }
 
 type ProviderGroup string
@@ -167,6 +170,39 @@ type PaymentRequest struct {
 	CardInfo    CardInfo
 	// PartialCard doluysa Card boştur: tahsilat kartın ilk 8 / son 4 hanesi ve kimlik numarasıyla yapılır (CapInsuranceSale).
 	PartialCard *PartialCard
+	// Wallet doluysa Card boştur: tahsilat Google Pay / Apple Pay jetonuyla yapılır (CapWallet).
+	Wallet *WalletToken
+}
+
+// WalletType cüzdan türüdür.
+type WalletType string
+
+const (
+	WalletGooglePay WalletType = "google_pay"
+	WalletApplePay  WalletType = "apple_pay"
+)
+
+// WalletToken cüzdanın ürettiği, yalnızca ilgili sağlayıcı hesabında geçerli ödeme jetonudur
+// (Stripe: pm_… / tok_…; Adyen: googlePayToken / applePayToken).
+type WalletToken struct {
+	Type  WalletType
+	Token string
+}
+
+// WalletQuery barındırılan ödeme sayfasının cüzdan düğmelerini kurmak için istediği bilgidir.
+type WalletQuery struct {
+	Domain   string // ödeme sayfasının alan adı (Apple Pay alan adı kaydı için)
+	Amount   int64
+	Currency Currency
+	Country  string // müşteri ülkesi (ISO 3166-1 alpha-2), varsayılan TR
+	Lang     string
+}
+
+// WalletConfig tarayıcıdaki cüzdan bileşenine verilecek, gizli olmayan yapılandırmadır.
+type WalletConfig struct {
+	Provider string         `json:"provider"` // stripe | adyen
+	Types    []WalletType   `json:"types"`    // bu hesapta açık olan cüzdanlar
+	Public   map[string]any `json:"public"`   // yayınlanabilir anahtar, ülke, sağlayıcının ödeme yöntemi yanıtı …
 }
 
 // PartialCard sigorta sektörü tahsilatında kullanılan kısmi kart ve kimlik bilgisidir.
@@ -241,16 +277,16 @@ type PointBalance struct {
 
 // TxResult her finansal işlemin standart sonucudur.
 type TxResult struct {
-	Status       TxStatus
-	Code         string
-	Message      string
-	ErrorKind    ErrorKind
-	Retryable    bool // failover'a uygun (teknik hata ve istek bankaya hiç ulaşmadı)
+	Status    TxStatus
+	Code      string
+	Message   string
+	ErrorKind ErrorKind
+	Retryable bool // failover'a uygun (teknik hata ve istek bankaya hiç ulaşmadı)
 	// Ambiguous: istek bankaya ulaşmış olabilir ama sonuç bilinmiyor. Failover yapılmaz; işlem sorgulanır.
 	Ambiguous bool
 	// Pending: sağlayıcı işlemi henüz kesinleştirmedi (ör. PayTR sonucu bildirimle gelir). Ödeme reddedilmez;
 	// "pending" bırakılır, mutabakat işçisi ya da sağlayıcı bildirimi sonuca bağlar.
-	Pending bool
+	Pending      bool
 	AuthCode     string
 	RRN          string
 	ProviderTxID string
@@ -413,6 +449,16 @@ type Searcher interface {
 type PointsInquirer interface {
 	PointsInquiry(ctx context.Context, env *Env, req *PointsInquiryRequest) *PointsInquiryResult
 }
+
+// WalletConfigurer Google Pay / Apple Pay destekleyen sağlayıcılardır. WalletConfig barındırılan ödeme sayfasındaki
+// cüzdan bileşeninin ihtiyaç duyduğu gizli olmayan ayarları döner; hesapta cüzdan için gerekli alanlar yoksa ErrWalletOff.
+// Ödemenin kendisi Begin3DS / Complete3DS ile, PaymentRequest.Wallet dolu olarak yapılır.
+type WalletConfigurer interface {
+	WalletConfig(ctx context.Context, env *Env, q WalletQuery) (*WalletConfig, error)
+}
+
+// ErrWalletOff hesapta cüzdan ödemesi için gerekli ayarların (yayınlanabilir anahtar vb.) girilmediğini bildirir.
+var ErrWalletOff = &ConfigError{Msg: "Bu hesapta Google Pay / Apple Pay için gerekli ayarlar girilmemiş"}
 
 // AsyncConfirmer: 3D adımında tahsilatı sağlayıcının kendisi tamamlayan modeller (3D Pay / ortak ödeme; PayTR, Tosla ...).
 // Müşteri callback'e hiç dönmese de para çekilmiş olabilir; bu yüzden terk edilmiş gibi görünen 3D ödemeler

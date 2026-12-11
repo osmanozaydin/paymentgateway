@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"paymentgateway/internal/api/accounts"
@@ -34,6 +35,7 @@ type Router interface {
 // AccountStore hesap çalışma-zamanı görünümü sağlar (accounts.Service uygular).
 type AccountStore interface {
 	RuntimeByID(ctx context.Context, merchantID, accountID string) (*accounts.Runtime, error)
+	Runtime(ctx context.Context, merchantID, env string) ([]*accounts.Runtime, error)
 }
 
 // BinResolver kart BIN çözümleyicisi (bins.Index uygular).
@@ -142,6 +144,8 @@ type CreateInput struct {
 	Recurring   bool   `json:"recurring"`   // üye işyeri başlatımlı tekrarlayan tahsilat: kayıtlı kart, 3D'siz
 	// Insurance: sigorta sektörü tahsilatı — card yerine kartın ilk 8 / son 4 hanesi ve kart sahibinin kimlik numarası (3D'siz, TL).
 	Insurance *InsuranceInput `json:"insurance"`
+	// Wallet: Google Pay / Apple Pay — card yerine cüzdanın, accountId ile belirtilen sağlayıcı hesabına (Stripe, Adyen) ait jetonu.
+	Wallet *WalletInput `json:"wallet"`
 
 	storedCard bool // kart kasadan geldi (CVV zorunlu değil)
 }
@@ -193,6 +197,16 @@ type InsuranceInput struct {
 	IdentityNumber string `json:"identityNumber"` // TCKN / YKN (11) ya da VKN (10)
 }
 
+// WalletInput Google Pay / Apple Pay ödeme jetonudur. Jeton yalnızca üretildiği sağlayıcı hesabında geçerlidir;
+// bu yüzden accountId zorunludur. Stripe: Stripe.js'in döndüğü pm_… (ya da Google Pay "stripe" ağ geçidi jetonu tok_…).
+// Adyen: Adyen Web bileşeninin onSubmit'te verdiği paymentMethod.googlePayToken / applePayToken.
+type WalletInput struct {
+	Type  string `json:"type"` // google_pay | apple_pay
+	Token string `json:"token"`
+}
+
+func (w WalletInput) String() string { return "WalletInput(" + w.Type + ")" }
+
 // pan BIN çözümlemesi ve risk için kullanılacak kart numarası (sigortada yalnızca ilk 8 hane).
 func (in *CreateInput) pan() string {
 	if in.Insurance != nil {
@@ -202,6 +216,9 @@ func (in *CreateInput) pan() string {
 }
 
 func (in *CreateInput) last4() string {
+	if in.Wallet != nil {
+		return ""
+	}
 	if in.Insurance != nil {
 		return in.Insurance.CardLast4
 	}
@@ -241,6 +258,23 @@ func (s *Service) validateCreate(act Actor, in *CreateInput) error {
 	v.Check(in.Amount > 0 && in.Amount <= 1_000_000_000_00, "amount", "kuruş cinsinden pozitif tamsayı olmalı (100,25 TL = 10025)")
 	v.Check(validCurrencies[in.Currency], "currency", "TRY, USD, EUR veya GBP olmalı")
 	v.Check(in.Installment >= 1 && in.Installment <= 12, "installment", "1-12 arasında olmalı")
+	if in.Wallet != nil {
+		w := in.Wallet
+		w.Type, w.Token = strings.ToLower(strings.TrimSpace(w.Type)), strings.TrimSpace(w.Token)
+		v.Check(w.Type == string(vpos.WalletGooglePay) || w.Type == string(vpos.WalletApplePay), "wallet.type", "google_pay veya apple_pay olmalı")
+		v.Check(w.Token != "" && len(w.Token) <= 20000, "wallet.token", "cüzdan jetonu zorunlu")
+		v.Check(in.AccountID != "", "accountId", "cüzdan jetonu belirli bir sağlayıcı hesabına aittir; accountId zorunlu")
+		v.Check(in.Card.Number == "" && in.CardID == "" && in.Insurance == nil, "card", "wallet ile birlikte kart bilgisi gönderilmez")
+		v.Check(in.Points == nil && !in.SaveCard && !in.Recurring, "wallet", "puan, kart kaydı ve tekrarlayan tahsilatla birlikte kullanılamaz")
+		v.Check(len(in.MerchantOrderID) <= 64, "merchantOrderId", "en fazla 64 karakter")
+		v.Check(len(in.Description) <= 255, "description", "en fazla 255 karakter")
+		if in.ReturnURL != "" {
+			u, err := url.Parse(in.ReturnURL)
+			ok := err == nil && (u.Scheme == "https" || (act.Mode == "test" && u.Scheme == "http")) && u.Host != ""
+			v.Check(ok, "returnUrl", "geçerli bir https adresi olmalı (test modunda http de olur)")
+		}
+		return v.Err()
+	}
 	if in.Insurance != nil {
 		ins := in.Insurance
 		ins.CardFirst8, ins.CardLast4, ins.IdentityNumber = vpos.DigitsOnly(ins.CardFirst8), vpos.DigitsOnly(ins.CardLast4), vpos.DigitsOnly(ins.IdentityNumber)
@@ -326,6 +360,10 @@ func (s *Service) Create(ctx context.Context, act Actor, in CreateInput) (*Resul
 		in.Card = CardInput{Number: pan, ExpMonth: c.ExpMonth, ExpYear: c.ExpYear, CVV: in.Card.CVV, Holder: firstNonEmpty(in.Card.Holder, c.Holder)}
 		in.storedCard = true
 	}
+	if in.Wallet != nil {
+		on := true // cüzdan ödemesi 3D yolundan geçer: banka ek doğrulama isterse müşteri yönlendirilir
+		in.Secure = &on
+	}
 	if in.Insurance != nil {
 		off := false // sigorta tahsilatı 3D'siz yapılır (kart numarasının tamamı yoktur)
 		in.Secure = &off
@@ -391,6 +429,8 @@ func (s *Service) Create(ctx context.Context, act Actor, in CreateInput) (*Resul
 
 	cap := vpos.CapSale
 	switch {
+	case in.Wallet != nil:
+		cap = vpos.CapWallet
 	case in.Insurance != nil:
 		cap = vpos.CapInsuranceSale
 	case in.Points != nil:
@@ -409,6 +449,9 @@ func (s *Service) Create(ctx context.Context, act Actor, in CreateInput) (*Resul
 		CardBIN: info.BIN, CardLast4: in.last4(), CardBrand: info.Brand, CardType: info.Type, CardFamily: info.Family, CardIssuer: info.IssuerKey, CardOrigin: info.Origin,
 		Customer: map[string]any{"email": in.Customer.Email, "name": in.Customer.Name, "phone": in.Customer.Phone, "ip": custIP},
 		Metadata: in.Metadata, ReturnURL: in.ReturnURL, Description: in.Description, State: map[string]any{}, ProviderRefs: map[string]string{},
+	}
+	if in.Wallet != nil {
+		p.State["wallet"] = in.Wallet.Type
 	}
 	p.CreatedAt, p.UpdatedAt = s.now(), s.now()
 	if act.IdempotencyKey != "" {
@@ -565,6 +608,9 @@ func (s *Service) tryCandidate(ctx context.Context, p *Payment, cand routing.Can
 	if in.Insurance != nil {
 		req.PartialCard = &vpos.PartialCard{First8: in.Insurance.CardFirst8, Last4: in.Insurance.CardLast4, IdentityNo: in.Insurance.IdentityNumber}
 	}
+	if in.Wallet != nil {
+		req.Wallet = &vpos.WalletToken{Type: vpos.WalletType(in.Wallet.Type), Token: in.Wallet.Token}
+	}
 	env := s.env(rt)
 	cctx, cancel := context.WithTimeout(ctx, providerTimeout)
 	defer cancel()
@@ -588,6 +634,9 @@ func (s *Service) tryCandidate(ctx context.Context, p *Payment, cand routing.Can
 			return &attemptOutcome{action: actNext, res: fail}
 		}
 		state := map[string]any{"cbTokenHash": cryptox.SHA256Hex(token), "provider": map[string]string{}}
+		if in.Wallet != nil {
+			state["wallet"] = in.Wallet.Type
+		}
 		if begin.NeedsCard {
 			sealed, serr := s.sealCard(p.ID, card)
 			if serr != nil {
@@ -724,7 +773,7 @@ func (s *Service) finalizeApproved(ctx context.Context, p *Payment, rt *accounts
 		p.Installment = res.Installment
 	}
 	p.ErrorKind, p.ErrorCode, p.ErrorMessage = "", "", ""
-	p.State = map[string]any{}
+	p.State = settledState(p.State)
 	s.applyCommission(p, rt, p.Amount)
 	p.CompletedAt = &now
 	s.activatePendingCard(ctx, p)
@@ -753,7 +802,7 @@ func (s *Service) finalizeDeclined(ctx context.Context, p *Payment, res *vpos.Tx
 	now := s.now()
 	p.Status, p.CompletedAt = StatusDeclined, &now
 	p.ErrorKind, p.ErrorCode, p.ErrorMessage = string(res.ErrorKind), res.Code, res.Message
-	p.State = map[string]any{}
+	p.State = settledState(p.State)
 	s.discardPendingCard(ctx, p)
 	if err := s.repo.Save(ctx, p); err != nil {
 		s.log.Error("reddedilen ödeme kaydedilemedi", "payment", p.ID, "err", err)
@@ -782,7 +831,7 @@ func (s *Service) fail(ctx context.Context, p *Payment, kind, code, msg string) 
 	now := s.now()
 	p.Status, p.CompletedAt = StatusFailed, &now
 	p.ErrorKind, p.ErrorCode, p.ErrorMessage = kind, code, msg
-	p.State = map[string]any{}
+	p.State = settledState(p.State)
 	s.discardPendingCard(ctx, p)
 	if err := s.repo.Save(ctx, p); err != nil {
 		s.log.Error("başarısız ödeme kaydedilemedi", "payment", p.ID, "err", err)
@@ -951,4 +1000,94 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// WalletOption barındırılan ödeme sayfasında gösterilecek bir cüzdan seçeneğidir (bir sağlayıcı hesabı).
+type WalletOption struct {
+	AccountID string            `json:"accountId"`
+	Provider  string            `json:"provider"`
+	Types     []vpos.WalletType `json:"types"`
+	Public    map[string]any    `json:"public"`
+}
+
+type walletCacheEntry struct {
+	opt     *WalletOption
+	expires time.Time
+}
+
+var (
+	walletOptMu    sync.Mutex
+	walletOptCache = map[string]walletCacheEntry{}
+)
+
+// WalletOptions üye işyerinin bu ödeme için Google Pay / Apple Pay sunabilen hesaplarını ve tarayıcı bileşeninin
+// gizli olmayan ayarlarını döner. Her sağlayıcıdan (stripe, adyen) en fazla bir hesap seçilir; sonuçlar 2 dk önbelleklenir.
+func (s *Service) WalletOptions(ctx context.Context, merchantID, mode string, q vpos.WalletQuery) []WalletOption {
+	rts, err := s.accounts.Runtime(ctx, merchantID, mode)
+	if err != nil {
+		return nil
+	}
+	var out []WalletOption
+	seen := map[string]bool{}
+	for _, rt := range rts {
+		if seen[rt.Def.Code] || !rt.Def.Has(vpos.CapWallet) {
+			continue
+		}
+		if ok, _ := rt.Eligible(accounts.Eligibility{Currency: string(q.Currency), Amount: q.Amount, Secure: true, CardType: "credit", Origin: "domestic", Installment: 1, Capability: vpos.CapWallet}); !ok {
+			continue
+		}
+		prov, ok := vpos.Lookup(rt.Def.Code)
+		wc, ok2 := prov.(vpos.WalletConfigurer)
+		if !ok || !ok2 {
+			continue
+		}
+		key := fmt.Sprintf("%s|%d|%s|%s", rt.ID(), q.Amount, q.Currency, q.Country)
+		walletOptMu.Lock()
+		ce, hit := walletOptCache[key]
+		walletOptMu.Unlock()
+		if !hit || time.Now().After(ce.expires) {
+			cctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+			cfg, err := wc.WalletConfig(cctx, s.env(rt), q)
+			cancel()
+			ce = walletCacheEntry{expires: time.Now().Add(2 * time.Minute)}
+			if err == nil && cfg != nil && len(cfg.Types) > 0 {
+				ce.opt = &WalletOption{AccountID: rt.ID(), Provider: cfg.Provider, Types: cfg.Types, Public: cfg.Public}
+			} else if err != nil && err != vpos.ErrWalletOff {
+				s.log.Warn("cüzdan ayarı alınamadı", "account", rt.ID(), "provider", rt.Def.Code, "err", err)
+				ce.expires = time.Now().Add(30 * time.Second)
+			}
+			walletOptMu.Lock()
+			walletOptCache[key] = ce
+			walletOptMu.Unlock()
+		}
+		if ce.opt != nil {
+			seen[rt.Def.Code] = true
+			out = append(out, *ce.opt)
+		}
+	}
+	return out
+}
+
+// HasWalletAccount üye işyerinin bu modda Google Pay / Apple Pay destekleyen etkin bir hesabı olup olmadığını söyler (ağ çağrısı yapmaz).
+func (s *Service) HasWalletAccount(ctx context.Context, merchantID, mode string) bool {
+	rts, err := s.accounts.Runtime(ctx, merchantID, mode)
+	if err != nil {
+		return false
+	}
+	for _, rt := range rts {
+		if rt.Account.Status == "active" && rt.Def.Has(vpos.CapWallet) {
+			return true
+		}
+	}
+	return false
+}
+
+// settledState sonuçlanan ödemede geçici 3D durumunu (jeton özeti, sağlayıcı alanları, şifreli kart) atar;
+// kalıcı bilgi olan cüzdan türünü korur.
+func settledState(st map[string]any) map[string]any {
+	out := map[string]any{}
+	if w, ok := st["wallet"].(string); ok {
+		out["wallet"] = w
+	}
+	return out
 }

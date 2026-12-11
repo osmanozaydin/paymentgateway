@@ -1,0 +1,21 @@
+<p class="text-muted">{{ text_info }}</p>
+<div id="pgw-error" class="alert alert-danger d-none"></div>
+<div class="text-end">
+  <button type="button" id="button-confirm" class="btn btn-primary">{{ button_confirm }}</button>
+</div>
+<script type="text/javascript"><!--
+$('#button-confirm').on('click', function () {
+  var btn = $(this);
+  $.ajax({
+    url: '{{ confirm|raw }}',
+    dataType: 'json',
+    beforeSend: function () { btn.prop('disabled', true).text('{{ text_loading }}'); },
+    success: function (json) {
+      if (json['redirect']) { location = json['redirect']; return; }
+      $('#pgw-error').removeClass('d-none').text(json['error'] || '');
+      btn.prop('disabled', false).text('{{ button_confirm }}');
+    },
+    error: function () { btn.prop('disabled', false).text('{{ button_confirm }}'); }
+  });
+});
+//--></script>

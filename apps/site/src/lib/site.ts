@@ -14,7 +14,7 @@ export const urls = {
 
 export type Capability =
   | "sale" | "sale3d" | "preauth" | "preauth3d" | "postauth" | "cancel" | "refund" | "search"
-  | "pointsSale" | "pointsRefund" | "pointsInquiry" | "insuranceSale";
+  | "pointsSale" | "pointsRefund" | "pointsInquiry" | "insuranceSale" | "wallet";
 
 export type Provider = {
   code: string;
@@ -41,6 +41,7 @@ export const capabilityLabels: Record<Capability, string> = {
   pointsRefund: "Puan iade",
   pointsInquiry: "Puan sorgulama",
   insuranceSale: "Sigorta (ilk 8 / son 4 + kimlik)",
+  wallet: "Google Pay / Apple Pay",
 };
 
 export const groupLabels: Record<Provider["group"], string> = {

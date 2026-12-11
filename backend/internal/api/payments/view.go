@@ -8,36 +8,37 @@ import (
 
 // View üye işyerine dönen ödeme gösterimidir (kart verisi yoktur).
 type View struct {
-	ID              string           `json:"id"`
-	Object          string           `json:"object"`
-	Mode            string           `json:"mode"`
-	Status          Status           `json:"status"`
-	Kind            string           `json:"kind"`
-	Amount          int64            `json:"amount"`
-	Currency        string           `json:"currency"`
-	Installment     int              `json:"installment"`
-	CapturedAmount  int64            `json:"capturedAmount"`
-	RefundedAmount  int64            `json:"refundedAmount"`
-	Secure          bool             `json:"secure"`
-	MerchantOrderID string           `json:"merchantOrderId"`
-	Description     string           `json:"description"`
-	Provider        *ProviderView    `json:"provider,omitempty"`
-	AuthCode        string           `json:"authCode,omitempty"`
-	RRN             string           `json:"rrn,omitempty"`
-	Card            *CardView        `json:"card,omitempty"`
-	CardID          string           `json:"cardId,omitempty"` // kayıtlı kart (card_...)
-	Commission      *CommissionView  `json:"commission,omitempty"`
-	PointsUsed      int64            `json:"pointsUsed,omitempty"`
-	Error           *ErrorView       `json:"error,omitempty"`
-	Customer        map[string]any   `json:"customer,omitempty"`
-	Metadata        map[string]any   `json:"metadata,omitempty"`
-	ReturnURL       string           `json:"returnUrl,omitempty"`
-	NextAction      *NextAction      `json:"nextAction,omitempty"`
-	Attempts        []Attempt        `json:"attempts,omitempty"`
-	Transactions    []Txn            `json:"transactions,omitempty"`
-	CreatedAt       time.Time        `json:"createdAt"`
-	CompletedAt     *time.Time       `json:"completedAt,omitempty"`
-	MerchantID      string           `json:"merchantId,omitempty"`
+	ID              string          `json:"id"`
+	Object          string          `json:"object"`
+	Mode            string          `json:"mode"`
+	Status          Status          `json:"status"`
+	Kind            string          `json:"kind"`
+	Amount          int64           `json:"amount"`
+	Currency        string          `json:"currency"`
+	Installment     int             `json:"installment"`
+	CapturedAmount  int64           `json:"capturedAmount"`
+	RefundedAmount  int64           `json:"refundedAmount"`
+	Secure          bool            `json:"secure"`
+	MerchantOrderID string          `json:"merchantOrderId"`
+	Description     string          `json:"description"`
+	Provider        *ProviderView   `json:"provider,omitempty"`
+	AuthCode        string          `json:"authCode,omitempty"`
+	RRN             string          `json:"rrn,omitempty"`
+	Card            *CardView       `json:"card,omitempty"`
+	CardID          string          `json:"cardId,omitempty"` // kayıtlı kart (card_...)
+	Wallet          string          `json:"wallet,omitempty"` // google_pay | apple_pay
+	Commission      *CommissionView `json:"commission,omitempty"`
+	PointsUsed      int64           `json:"pointsUsed,omitempty"`
+	Error           *ErrorView      `json:"error,omitempty"`
+	Customer        map[string]any  `json:"customer,omitempty"`
+	Metadata        map[string]any  `json:"metadata,omitempty"`
+	ReturnURL       string          `json:"returnUrl,omitempty"`
+	NextAction      *NextAction     `json:"nextAction,omitempty"`
+	Attempts        []Attempt       `json:"attempts,omitempty"`
+	Transactions    []Txn           `json:"transactions,omitempty"`
+	CreatedAt       time.Time       `json:"createdAt"`
+	CompletedAt     *time.Time      `json:"completedAt,omitempty"`
+	MerchantID      string          `json:"merchantId,omitempty"`
 }
 
 type ProviderView struct {
@@ -94,6 +95,9 @@ func ToView(p *Payment) View {
 	}
 	if p.CardID != nil {
 		v.CardID = *p.CardID
+	}
+	if w, ok := p.State["wallet"].(string); ok {
+		v.Wallet = w
 	}
 	if p.CommissionRate != nil {
 		v.Commission = &CommissionView{Rate: *p.CommissionRate, Amount: p.CommissionAmount, Net: p.NetAmount}

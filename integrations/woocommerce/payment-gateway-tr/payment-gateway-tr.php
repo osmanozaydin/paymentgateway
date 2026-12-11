@@ -3,7 +3,7 @@
  * Plugin Name: PaymentGateway.com.tr için WooCommerce
  * Plugin URI: https://paymentgateway.com.tr/docs/eklentiler
  * Description: WooCommerce mağazanızda PaymentGateway.com.tr barındırılan ödeme sayfası ile tahsilat alın. Kart bilgisi mağaza sunucunuza hiç uğramaz.
- * Version: 1.0.0
+ * Version: 1.1.0
  * Author: PaymentGateway.com.tr
  * Author URI: https://paymentgateway.com.tr
  * Text Domain: payment-gateway-tr
@@ -108,7 +108,7 @@ function pgw_woocommerce_init()
             $code = wp_remote_retrieve_response_code($res);
             $data = json_decode(wp_remote_retrieve_body($res), true);
             if ($code >= 400) {
-                $msg = isset($data['message']) ? $data['message'] : ('HTTP ' . $code);
+                $msg = isset($data['error']['message']) ? $data['error']['message'] : (isset($data['message']) ? $data['message'] : ('HTTP ' . $code));
                 return array(null, $msg);
             }
             return array($data, null);
@@ -149,6 +149,8 @@ function pgw_woocommerce_init()
 
             $order->update_status('pending', 'PaymentGateway ödeme sayfasına yönlendirildi (oturum: ' . $session['id'] . ').');
             $order->update_meta_data('_pgw_checkout_session_id', $session['id']);
+            $order->update_meta_data('_pgw_amount', $this->to_minor_units($order->get_total(), $order->get_currency()));
+            $order->update_meta_data('_pgw_currency', $order->get_currency());
             $order->save();
 
             return array('result' => 'success', 'redirect' => $session['url']);
@@ -221,6 +223,13 @@ function pgw_woocommerce_init()
             switch ($status) {
                 case 'captured':
                 case 'authorized':
+                    // Tahsil edilen tutar ve para birimi siparişle eşleşmeli (oturum açılırken kaydedilen değerler).
+                    $want = (int) $order->get_meta('_pgw_amount');
+                    $cur = (string) $order->get_meta('_pgw_currency');
+                    if (($want && (int) (isset($data['amount']) ? $data['amount'] : 0) !== $want) || ($cur && strtoupper((string) (isset($data['currency']) ? $data['currency'] : '')) !== strtoupper($cur))) {
+                        $order->add_order_note(sprintf('PaymentGateway: tutar/para birimi eşleşmedi, sipariş güncellenmedi (%s).', $paymentId));
+                        break;
+                    }
                     if (!$order->is_paid()) {
                         $order->payment_complete($paymentId);
                         $order->add_order_note(sprintf('PaymentGateway: ödeme tahsil edildi (%s).', $paymentId));

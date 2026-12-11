@@ -6,7 +6,7 @@ Tested up to: 6.6
 Requires PHP: 7.4
 WC requires at least: 8.0
 WC tested up to: 9.0
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 
 WooCommerce mağazanızda PaymentGateway.com.tr barındırılan ödeme sayfası ile kart tahsilatı alın.

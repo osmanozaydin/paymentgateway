@@ -6,59 +6,74 @@
 <meta name="robots" content="noindex">
 <title>{{if .Fatal}}{{.Title}}{{else}}Güvenli Ödeme · {{.Merchant}}{{end}}</title>
 <style nonce="{{.Nonce}}">
-:root{--bg:#f4f6fb;--card:#fff;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--brand:#4f46e5;--brand-2:#7c3aed;--ok:#059669;--err:#dc2626;--radius:14px}
+:root{--bg:#f4f2ec;--card:#fbfaf6;--surface2:#ebe8df;--ink:#1c1b17;--muted:#5d594f;--line:#d6d1c4;--brand:#145c45;--brandsoft:#dde9e2;--ok:#1f7a4d;--err:#b4321f;--errsoft:#f6e0da;--warnsoft:#f6ead2;--warn:#9a5b0b;--onbrand:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#151411;--card:#1c1b17;--surface2:#24221d;--ink:#ece8dc;--muted:#a39e92;--line:#37342d;--brand:#6fc2a0;--brandsoft:#1d3329;--ok:#6fc2a0;--err:#ef7d6a;--errsoft:#3a1d17;--warnsoft:#33270f;--warn:#e0a447;--onbrand:#151411}}
 *{box-sizing:border-box}
-body{margin:0;background:radial-gradient(1200px 500px at 80% -10%,#e0e7ff 0,transparent 60%),var(--bg);font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);min-height:100vh;display:grid;place-items:start center;padding:32px 16px}
+body{margin:0;background:var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);min-height:100vh;display:grid;place-items:start center;padding:32px 16px;-webkit-font-smoothing:antialiased}
+::selection{background:var(--ink);color:var(--bg)}
 .wrap{width:100%;max-width:460px}
-.brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;color:var(--muted);font-size:13px}
-.brand b{color:var(--ink);font-size:15px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 20px 50px -20px rgba(30,41,59,.25);overflow:hidden}
-.head{padding:22px 24px;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff}
-.head .m{opacity:.85;font-size:13px}
-.head .a{font-size:32px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px}
-.head .d{opacity:.85;font-size:13px}
-.test{background:#fef3c7;color:#92400e;font-size:12px;text-align:center;padding:6px}
-form{padding:22px 24px 24px}
-label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.04em}
+.brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;color:var(--muted);font:500 11px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+.brand b{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font:600 15px/1 Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:-.01em;text-transform:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.head{padding:22px 24px 20px;border-bottom:1px solid var(--line)}
+.head .m{color:var(--muted);font-size:13.5px}
+.head .a{font-family:"Instrument Serif",Georgia,"Times New Roman",serif;font-size:40px;line-height:1.05;letter-spacing:-.015em;margin:6px 0 4px}
+.head .d{color:var(--muted);font-size:13.5px}
+.test{background:var(--warnsoft);color:var(--warn);font:500 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;text-align:center;padding:8px;border-bottom:1px solid var(--line)}
+form{padding:20px 24px 24px}
+label{display:block;font-size:13px;font-weight:500;color:var(--ink);margin:16px 0 6px}
+label .opt-txt{font-weight:400;color:var(--muted)}
 .in{position:relative}
-input[type=text],input[type=email],input[type=tel],input[type=password],input[inputmode]{width:100%;height:48px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font-size:16px;background:#fff;color:var(--ink);outline:none;transition:.15s border,.15s box-shadow}
-input:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(79,70,229,.12)}
-input.bad{border-color:var(--err)}
+input[type=text],input[type=email],input[type=tel],input[type=password],input[inputmode]{width:100%;height:46px;border:1px solid var(--line);border-radius:4px;padding:0 12px;font-size:16px;background:var(--card);color:var(--ink);outline:none;transition:border-color .12s}
+input:focus{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+input.bad{border-color:var(--err);box-shadow:0 0 0 1px var(--err)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.brandtag{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
-.inst{display:grid;gap:8px;margin-top:6px}
-.opt{display:flex;align-items:center;justify-content:space-between;border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;font-size:14px}
-.opt:has(input:checked){border-color:var(--brand);background:#eef2ff}
-.opt input{accent-color:var(--brand);margin-right:10px}
+.brandtag{position:absolute;right:12px;top:50%;transform:translateY(-50%);font:500 11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--muted);text-transform:uppercase}
+.inst{display:grid;gap:6px;margin-top:6px}
+.opt{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:4px;padding:11px 12px;cursor:pointer;font-size:14px;margin:0;font-weight:400;transition:border-color .12s,background .12s}
+.opt:has(input:checked){border-color:var(--ink);background:var(--surface2)}
+.opt input{accent-color:var(--brand);margin:0 10px 0 0}
 .opt .l{display:flex;align-items:center}
-.opt .p{color:var(--muted);font-size:13px}
-.hint{font-size:12px;color:var(--muted);margin-top:6px}
-button{width:100%;height:52px;margin-top:22px;border:0;border-radius:14px;background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;font-size:16px;font-weight:700;cursor:pointer;transition:.15s transform,.15s opacity;display:flex;align-items:center;justify-content:center;gap:10px}
-button:hover{transform:translateY(-1px)}
-button:disabled{opacity:.6;cursor:wait;transform:none}
-.err{margin:14px 0 0;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:12px 14px;font-size:14px}
-.foot{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:12px;margin-top:16px}
-.spin{width:18px;height:18px;border:2.5px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:s .7s linear infinite}
+.opt .p{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+.hint{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5}
+button{width:100%;height:50px;margin-top:22px;border:1px solid var(--ink);border-radius:4px;background:var(--ink);color:var(--bg);font-size:15.5px;font-weight:600;cursor:pointer;transition:background .12s,border-color .12s,color .12s;display:flex;align-items:center;justify-content:center;gap:10px}
+button:hover{background:var(--brand);border-color:var(--brand);color:var(--onbrand)}
+button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+button:disabled{opacity:.6;cursor:wait}
+.err{margin:16px 0 0;background:var(--errsoft);border-left:2px solid var(--err);color:var(--ink);padding:11px 14px;font-size:14px;line-height:1.5}
+.note{font-size:12.5px;color:var(--muted);line-height:1.5;margin:12px 0 0}
+.foot{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--muted);font:500 10.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;margin-top:16px;text-align:center}
+.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:s .7s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spin{animation-duration:2s}}
+.hide{display:none !important}
+.wallet{padding:20px 24px 0}
+.wallet iframe{display:block;width:100%;height:56px;border:0;background:transparent}
+.or{display:flex;align-items:center;gap:12px;margin-top:18px;color:var(--muted);font:500 10.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase}
+.or:before,.or:after{content:"";flex:1;border-top:1px solid var(--line)}
 .fatal{padding:40px 28px;text-align:center}
-.fatal h1{font-size:22px;margin:0 0 8px}
-.fatal p{color:var(--muted);margin:0;line-height:1.5}
-.ico{width:56px;height:56px;border-radius:50%;background:#eef2ff;display:grid;place-items:center;margin:0 auto 16px;color:var(--brand);font-size:26px}
+.fatal h1{font-family:"Instrument Serif",Georgia,"Times New Roman",serif;font-weight:400;font-size:30px;line-height:1.1;letter-spacing:-.015em;margin:0 0 10px}
+.fatal p{color:var(--muted);margin:0;line-height:1.6}
+.ico{width:44px;height:44px;border-radius:50%;border:1px solid var(--ink);display:grid;place-items:center;margin:0 auto 16px;font:500 15px ui-monospace,monospace}
 </style>
 </head>
 <body>
 <div class="wrap">
 {{if .Fatal}}
-  <div class="card"><div class="fatal"><div class="ico">i</div><h1>{{.Title}}</h1><p>{{.Message}}</p></div></div>
+  <div class="card"><div class="fatal"><div class="ico" aria-hidden="true">i</div><h1>{{.Title}}</h1><p>{{.Message}}</p></div></div>
 {{else}}
-  <div class="brand"><b>PaymentGateway</b><span>🔒 256-bit SSL ile korunuyor</span></div>
+  <div class="brand"><b><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x=".5" y=".5" width="23" height="23" rx="3" fill="currentColor"/><path d="M5 7h6.5a3 3 0 0 1 3 3v0a3 3 0 0 0 3 3H19M5 17h6.5a3 3 0 0 0 3-3" fill="none" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round"/><circle cx="19" cy="13" r="1.6" fill="var(--bg)"/></svg>paymentgateway</b><span>Güvenli ödeme · TLS</span></div>
   <div class="card">
-    {{if eq .Mode "test"}}<div class="test">TEST MODU — gerçek para çekilmez</div>{{end}}
+    {{if eq .Mode "test"}}<div class="test">Test modu · gerçek para çekilmez</div>{{end}}
     <div class="head">
       <div class="m">{{.Merchant}}</div>
       <div class="a">{{.Amount}}</div>
       <div class="d">{{if .Description}}{{.Description}}{{else}}Ödeme{{end}}{{if .Order}} · Sipariş {{.Order}}{{end}}</div>
     </div>
+    {{if .Wallets}}<div class="wallet hide" id="walletbox">
+      <iframe id="wallet" src="/c/{{.Token}}/wallet" allow="payment" title="Google Pay / Apple Pay ile öde" scrolling="no"></iframe>
+      <div class="or">ya da kartla öde</div>
+    </div>{{end}}
     <form id="f" autocomplete="on" novalidate>
       <label for="num">Kart numarası</label>
       <div class="in"><input id="num" type="text" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" maxlength="23" required><span class="brandtag" id="brand"></span></div>
@@ -68,16 +83,16 @@ button:disabled{opacity:.6;cursor:wait;transform:none}
         <div><label for="exp">Son kullanma</label><input id="exp" type="text" inputmode="numeric" autocomplete="cc-exp" placeholder="AA / YY" maxlength="7" required></div>
         <div><label for="cvv">CVV</label><input id="cvv" type="password" inputmode="numeric" autocomplete="cc-csc" placeholder="•••" maxlength="4" required></div>
       </div>
-      <label for="email">E-posta <span style="text-transform:none;font-weight:400">(makbuz için, opsiyonel)</span></label>
+      <label for="email">E-posta <span class="opt-txt">(makbuz için, isteğe bağlı)</span></label>
       <input id="email" type="email" autocomplete="email" placeholder="ornek@eposta.com">
-      <div id="instbox" style="display:none">
+      <div id="instbox" class="hide">
         <label>Taksit seçenekleri</label>
         <div class="inst" id="inst"></div>
       </div>
-      {{if .SaveCard}}<div class="foot" style="text-align:left;margin:10px 0 0">Bu ödemeyle kartınız, sonraki ödemelerin (abonelik/tekrarlayan) otomatik tahsili için şifreli olarak saklanır. CVV saklanmaz; kaydı dilediğiniz zaman işyerinden sildirebilirsiniz.</div>{{end}}
-      <div class="err" id="err" style="display:none" role="alert">{{.Error}}</div>
+      {{if .SaveCard}}<div class="note">Bu ödemeyle kartınız, sonraki ödemelerin (abonelik/tekrarlayan) otomatik tahsili için şifreli olarak saklanır. CVV saklanmaz; kaydı dilediğiniz zaman işyerinden sildirebilirsiniz.</div>{{end}}
+      <div class="err hide" id="err" role="alert">{{.Error}}</div>
       <button id="pay" type="submit"><span id="paytxt">{{.Amount}} Öde</span></button>
-      <div class="foot">3D Secure ile korunan ödeme · Kart bilgileriniz işyeriyle paylaşılmaz</div>
+      <div class="foot">3D Secure · Kart bilgileriniz işyeriyle paylaşılmaz</div>
     </form>
   </div>
 {{end}}
@@ -89,7 +104,7 @@ button:disabled{opacity:.6;cursor:wait;transform:none}
   var $ = function(id){return document.getElementById(id)};
   var num=$('num'), exp=$('exp'), cvv=$('cvv'), hold=$('hold'), email=$('email'), err=$('err'), pay=$('pay'), inst=$('inst'), instbox=$('instbox'), brandEl=$('brand');
   var lastBin='', selected=1;
-  if(err.textContent.trim()){err.style.display='block'}
+  if(err.textContent.trim()){err.classList.remove('hide')}
 
   function luhn(s){var sum=0,alt=false;for(var i=s.length-1;i>=0;i--){var n=+s[i];if(alt){n*=2;if(n>9)n-=9}sum+=n;alt=!alt}return s.length>=12&&sum%10===0}
   function brand(d){
@@ -100,7 +115,7 @@ button:disabled{opacity:.6;cursor:wait;transform:none}
     var d=num.value.replace(/\D/g,'').slice(0,19);
     num.value=d.replace(/(.{4})/g,'$1 ').trim(); brandEl.textContent=brand(d);
     num.classList.remove('bad');
-    if(d.length>=6){var bin=d.slice(0,6); if(bin!==lastBin){lastBin=bin; loadInstallments(bin)}} else {lastBin=''; instbox.style.display='none'}
+    if(d.length>=6){var bin=d.slice(0,6); if(bin!==lastBin){lastBin=bin; loadInstallments(bin)}} else {lastBin=''; instbox.classList.add('hide')}
   });
   exp.addEventListener('input',function(){
     var d=exp.value.replace(/\D/g,'').slice(0,4);
@@ -113,7 +128,7 @@ button:disabled{opacity:.6;cursor:wait;transform:none}
   function fmt(m){return (m/100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})}
   function loadInstallments(bin){
     fetch('/c/'+encodeURIComponent(token)+'/installments?bin='+bin,{headers:{'Accept':'application/json'}}).then(function(r){return r.json()}).then(function(j){
-      if(!j.options||!j.options.length){inst.innerHTML='<div class="hint">Bu kart için taksit seçeneği bulunamadı.</div>';instbox.style.display='block';return}
+      if(!j.options||!j.options.length){inst.innerHTML='<div class="hint">Bu kart için taksit seçeneği bulunamadı.</div>';instbox.classList.remove('hide');return}
       inst.innerHTML=''; selected=1;
       j.options.forEach(function(o,i){
         var l=document.createElement('label'); l.className='opt';
@@ -124,14 +139,14 @@ button:disabled{opacity:.6;cursor:wait;transform:none}
       });
       selected=j.options[0].installment;
       inst.addEventListener('change',function(e){if(e.target.name==='inst')selected=+e.target.value});
-      instbox.style.display='block';
+      instbox.classList.remove('hide');
       reportSize();
     }).catch(function(){/* taksit alınamazsa tek çekim ile devam */});
   }
 
   function post(msg){if(embed&&parent!==window){msg.source='pgw';parent.postMessage(msg,'*')}}
   function reportSize(){post({type:'resize',height:document.documentElement.scrollHeight})}
-  function showErr(m){err.textContent=m;err.style.display='block';reportSize()}
+  function showErr(m){err.textContent=m;err.classList.remove('hide');reportSize()}
   function busy(b){pay.disabled=b; $('paytxt').innerHTML=b?'<span class="spin"></span> İşleniyor...':amountLabel+' Öde'}
 
   function submit3D(na){
@@ -145,7 +160,7 @@ button:disabled{opacity:.6;cursor:wait;transform:none}
   }
 
   $('f').addEventListener('submit',function(e){
-    e.preventDefault(); err.style.display='none';
+    e.preventDefault(); err.classList.add('hide');
     var d=num.value.replace(/\D/g,''), ex=exp.value.replace(/\D/g,'');
     var ok=true;
     if(!luhn(d)){num.classList.add('bad');ok=false}
@@ -173,6 +188,22 @@ button:disabled{opacity:.6;cursor:wait;transform:none}
       showErr('Ödeme sonucu belirsiz. Lütfen işyeri ile iletişime geçin.');busy(false);
     }).catch(function(){showErr('Bağlantı hatası. Lütfen tekrar deneyin.');busy(false)});
   });
+  // Google Pay / Apple Pay çerçevesi: yalnızca aynı kökenden gelen mesajlar dikkate alınır.
+  var wbox=$('walletbox'), wf=$('wallet');
+  if(wbox){
+    window.addEventListener('message',function(e){
+      if(e.origin!==location.origin||e.source!==wf.contentWindow||!e.data||e.data.source!=='pgw-wallet')return;
+      var d=e.data;
+      switch(d.type){
+        case 'ready': wbox.classList.remove('hide'); wf.style.height=Math.min(d.height||56,240)+'px'; reportSize(); break;
+        case 'resize': wf.style.height=Math.min(d.height||56,240)+'px'; reportSize(); break;
+        case 'none': wbox.parentNode.removeChild(wbox); reportSize(); break;
+        case 'error': showErr(d.message||'Ödeme tamamlanamadı'); break;
+        case 'next': if(d.nextAction){submit3D(d.nextAction)} break;
+        case 'redirect': if(typeof d.url==='string'&&/^https?:\/\//.test(d.url)){location.href=d.url} break;
+      }
+    });
+  }
   reportSize();
   if(window.ResizeObserver){new ResizeObserver(reportSize).observe(document.body)}
 })();

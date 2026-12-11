@@ -1,0 +1,9 @@
+{
+    "name": "paymentgateway-tr/magento2-pgw",
+    "description": "PaymentGateway.com.tr ödeme modülü (Magento 2.4)",
+    "type": "magento2-module",
+    "license": "MIT",
+    "version": "1.0.0",
+    "require": { "php": ">=7.4", "ext-curl": "*", "ext-json": "*" },
+    "autoload": { "files": ["registration.php"], "psr-4": { "PaymentGatewayTr\\Pgw\\": "" } }
+}

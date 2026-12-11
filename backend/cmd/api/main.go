@@ -120,6 +120,12 @@ func run() error {
 	paymentsMod := payments.NewModule(paySvc, auditMod.Svc)
 	routingMod.Svc.SetStats(payments.NewRepo(db))
 	checkoutMod := checkout.NewModule(db, paySvc, paymentsMod, binsMod.Index, routingMod.Svc, merchantsMod.Svc, log, config.String("PGW_CHECKOUT_URL", publicURL))
+	// Apple Pay alan adı doğrulama dosyası (Stripe ya da Adyen'in verdiği): ödeme sayfası alan adında Apple Pay için gerekir.
+	if f := config.String("PGW_APPLE_PAY_DOMAIN_FILE", ""); f != "" {
+		if err := checkoutMod.LoadApplePayDomainFile(f); err != nil {
+			return fmt.Errorf("PGW_APPLE_PAY_DOMAIN_FILE: %w", err)
+		}
+	}
 	reportsMod := reports.NewModule(db)
 	recurringMod := recurring.NewModule(db, paySvc, whSvc, log, auditMod.Svc)
 

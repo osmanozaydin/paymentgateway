@@ -118,3 +118,45 @@ func TestModifications(t *testing.T) {
 		t.Fatalf("doğrulama hatası red olmalı: %+v", r)
 	}
 }
+
+func TestWallet(t *testing.T) {
+	f := &testkit.Fake{Resp: map[string]string{
+		"/payments":       `{"pspReference":"PSPW","resultCode":"Authorised","merchantReference":"PGW"}`,
+		"/paymentMethods": `{"paymentMethods":[{"type":"scheme","name":"Kart"},{"type":"googlepay","configuration":{"merchantId":"1000","gatewayMerchantId":"ShopECOM"}},{"type":"applepay","configuration":{"merchantId":"m","merchantName":"Shop"}}]}`,
+	}}
+	a := &Adapter{}
+	req := &vpos.ThreeDSRequest{PaymentRequest: vpos.PaymentRequest{OrderID: "PGW", Amount: 5000, Currency: vpos.EUR, Installment: 1, Kind: "sale",
+		Wallet: &vpos.WalletToken{Type: vpos.WalletGooglePay, Token: `{"signature":"MEUCIQ","protocolVersion":"ECv2"}`}}, CallbackURL: "https://api.test/cb"}
+	b, fail := a.Begin3DS(context.Background(), env(f, vpos.EnvTest), req)
+	if fail != nil || b.State["final"] != "Authorised" {
+		t.Fatalf("cüzdan ödemesi onaylanmalı: %+v %+v", b, fail)
+	}
+	body := js(t, f.Last())
+	pm := body["paymentMethod"].(map[string]any)
+	if pm["type"] != "googlepay" || pm["googlePayToken"] == nil || pm["number"] != nil || body["authenticationData"] != nil {
+		t.Fatalf("cüzdan gövdesi: %v", body)
+	}
+	if r := a.Complete3DS(context.Background(), env(f, vpos.EnvTest), req, nil, b.State); !r.Approved() {
+		t.Fatalf("onay bekleniyordu: %+v", r)
+	}
+
+	e := env(f, vpos.EnvTest)
+	if _, err := a.WalletConfig(context.Background(), e, vpos.WalletQuery{Amount: 5000, Currency: vpos.EUR}); err != vpos.ErrWalletOff {
+		t.Fatalf("client key yoksa cüzdan kapalı olmalı: %v", err)
+	}
+	e.Creds["clientKey"] = "live_ABCDEFGHIJKL"
+	if _, err := a.WalletConfig(context.Background(), e, vpos.WalletQuery{}); err == nil {
+		t.Fatal("test ortamında canlı client key reddedilmeli")
+	}
+	e.Creds["clientKey"] = "test_ABCDEFGHIJKL"
+	cfg, err := a.WalletConfig(context.Background(), e, vpos.WalletQuery{Amount: 5000, Currency: vpos.EUR, Country: "nl"})
+	if err != nil || len(cfg.Types) != 2 || cfg.Public["environment"] != "test" || cfg.Public["countryCode"] != "NL" {
+		t.Fatalf("cüzdan ayarı: %+v %v", cfg, err)
+	}
+	if l := cfg.Public["paymentMethodsResponse"].(map[string]any)["paymentMethods"].([]any); len(l) != 2 {
+		t.Fatalf("yalnızca cüzdan yöntemleri dönmeli: %v", l)
+	}
+	if q := js(t, f.Last()); q["merchantAccount"] != "ShopECOM" || q["countryCode"] != "NL" {
+		t.Fatalf("paymentMethods isteği: %v", q)
+	}
+}

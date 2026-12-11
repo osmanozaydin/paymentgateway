@@ -19,6 +19,7 @@ const cols: { cap: Capability; label: string }[] = [
   { cap: "pointsRefund", label: "Puan iade" },
   { cap: "pointsInquiry", label: "Puan sorgu" },
   { cap: "insuranceSale", label: "Sigorta" },
+  { cap: "wallet", label: "Google/Apple Pay" },
 ];
 
 export default async function Page() {

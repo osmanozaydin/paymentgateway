@@ -15,10 +15,15 @@ package stripe
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"paymentgateway/internal/vpos"
 )
@@ -36,9 +41,12 @@ func (a *Adapter) Definition() vpos.Definition {
 			{Key: "secretKey", Label: "Gizli anahtar (sk_test_ / sk_live_)", Secret: true, Required: true, Type: "password",
 				Help: "Kısıtlı anahtar (rk_) kullanacaksanız PaymentIntents ve Refunds için yazma yetkisi verin."},
 			{Key: "statementDescriptor", Label: "Ekstre açıklaması (isteğe bağlı)", Help: "Kart ekstresinde görünecek kısa metin (en fazla 22 karakter)."},
+			{Key: "publishableKey", Label: "Yayınlanabilir anahtar (pk_test_ / pk_live_)", Placeholder: "pk_test_…",
+				Help: "Google Pay ve Apple Pay için gerekli. Girildiğinde barındırılan ödeme sayfasında cüzdan düğmeleri gösterilir; ödeme sayfasının alan adı Stripe hesabınıza otomatik kaydedilir."},
 		},
-		Capabilities: []vpos.Capability{vpos.CapSale, vpos.CapSale3D, vpos.CapPreauth, vpos.CapPreauth3D, vpos.CapPostauth, vpos.CapCancel, vpos.CapRefund, vpos.CapSearch},
+		Capabilities: []vpos.Capability{vpos.CapSale, vpos.CapSale3D, vpos.CapPreauth, vpos.CapPreauth3D, vpos.CapPostauth, vpos.CapCancel, vpos.CapRefund, vpos.CapSearch, vpos.CapWallet},
 		Notes: []string{
+			"Google Pay ve Apple Pay: yayınlanabilir anahtar girildiğinde ödeme sayfasında gösterilir; kendi sitenizde Stripe.js ile aldığınız pm_… kimliğini API'ye wallet.token olarak da gönderebilirsiniz.",
 			"Stripe Türkiye'de üye işyeri kabul etmez; hesabın Stripe'ın desteklediği bir ülkedeki şirket adına açılmış olması gerekir.",
 			"Kart numarasının API'ye doğrudan gönderilmesi için Stripe hesabınızda ham kart verisi (raw card data) erişimi açılmalıdır.",
 			"Taksit desteklenmez; tutarlar tek çekim olarak işlenir.",
@@ -166,6 +174,8 @@ func validate(req *vpos.PaymentRequest) error {
 		return &vpos.ConfigError{Msg: "Stripe puanla ödemeyi desteklemiyor"}
 	case req.Installment > 1:
 		return &vpos.ConfigError{Msg: "Stripe taksitli ödemeyi desteklemiyor"}
+	case req.Wallet != nil && !walletTokenRe.MatchString(req.Wallet.Token):
+		return &vpos.ConfigError{Msg: "Stripe cüzdan jetonu pm_… ya da tok_… biçiminde olmalı"}
 	case req.Currency != vpos.USD && req.Currency != vpos.EUR && req.Currency != vpos.GBP && req.Currency != vpos.TRY:
 		return &vpos.ConfigError{Msg: "Desteklenmeyen para birimi: " + string(req.Currency)}
 	}
@@ -175,19 +185,33 @@ func validate(req *vpos.PaymentRequest) error {
 func piForm(env *vpos.Env, req *vpos.PaymentRequest) map[string]string {
 	f := map[string]string{
 		"amount": strconv.FormatInt(req.Amount, 10), "currency": strings.ToLower(string(req.Currency)), "confirm": "true",
-		"payment_method_types[]":                     "card",
-		"payment_method_data[type]":                  "card",
-		"payment_method_data[card][number]":          req.Card.Number,
-		"payment_method_data[card][exp_month]":       strings.TrimLeft(req.Card.ExpMonth, "0"),
-		"payment_method_data[card][exp_year]":        req.Card.ExpYear,
-		"payment_method_data[card][cvc]":             req.Card.CVV,
-		"metadata[order_id]":                         req.OrderID,
-		"description":                                "Order " + req.OrderID,
-		"payment_method_data[billing_details][name]": req.Card.Holder,
+		"payment_method_types[]": "card",
+		"metadata[order_id]":     req.OrderID,
+		"description":            "Order " + req.OrderID,
+	}
+	switch {
+	case req.Wallet != nil && strings.HasPrefix(req.Wallet.Token, "pm_"):
+		// Stripe.js'in cüzdandan ürettiği ödeme yöntemi (Payment Request / Express Checkout).
+		f["payment_method"] = req.Wallet.Token
+		f["metadata[wallet]"] = string(req.Wallet.Type)
+	case req.Wallet != nil:
+		// Google Pay API'nin "stripe" ağ geçidiyle ürettiği kart jetonu (tok_…).
+		f["payment_method_data[type]"] = "card"
+		f["payment_method_data[card][token]"] = req.Wallet.Token
+		f["metadata[wallet]"] = string(req.Wallet.Type)
+	default:
+		f["payment_method_data[type]"] = "card"
+		f["payment_method_data[card][number]"] = req.Card.Number
+		f["payment_method_data[card][exp_month]"] = strings.TrimLeft(req.Card.ExpMonth, "0")
+		f["payment_method_data[card][exp_year]"] = req.Card.ExpYear
+		f["payment_method_data[card][cvc]"] = req.Card.CVV
+		f["payment_method_data[billing_details][name]"] = req.Card.Holder
 	}
 	if req.Customer.Email != "" {
 		f["receipt_email"] = req.Customer.Email
-		f["payment_method_data[billing_details][email]"] = req.Customer.Email
+		if f["payment_method_data[type]"] != "" {
+			f["payment_method_data[billing_details][email]"] = req.Customer.Email
+		}
 	}
 	if req.IsPreauth() {
 		f["capture_method"] = "manual"
@@ -221,6 +245,10 @@ func (a *Adapter) Begin3DS(ctx context.Context, env *vpos.Env, req *vpos.ThreeDS
 	f := piForm(env, &req.PaymentRequest)
 	f["return_url"] = req.CallbackURL
 	f["payment_method_options[card][request_three_d_secure]"] = "any"
+	if req.Wallet != nil {
+		// Cüzdan ödemesi cihazda zaten doğrulanır; ek 3D yalnızca banka isterse yapılır.
+		f["payment_method_options[card][request_three_d_secure]"] = "automatic"
+	}
 	m, err := call(ctx, env, "POST", "/v1/payment_intents", f, "pi3d-"+req.OrderID)
 	if err != nil {
 		return nil, vpos.FromError(err)
@@ -384,3 +412,93 @@ func (a *Adapter) Search(ctx context.Context, env *vpos.Env, req *vpos.SearchReq
 }
 
 func hasErr(m map[string]any) bool { _, ok := m["error"].(map[string]any); return ok }
+
+var walletTokenRe = regexp.MustCompile(`^(pm|tok)_[A-Za-z0-9_]{6,200}$`)
+
+// walletCache hesap (anahtar özeti) başına Stripe hesabının ülkesini ve kaydedilen ödeme alan adlarını tutar.
+var (
+	walletMu    sync.Mutex
+	walletCache = map[string]walletEntry{}
+)
+
+type walletEntry struct {
+	country string
+	domains map[string]bool
+	expires time.Time
+}
+
+func publishable(env *vpos.Env) (string, error) {
+	pk := strings.TrimSpace(env.Creds["publishableKey"])
+	if pk == "" {
+		return "", vpos.ErrWalletOff
+	}
+	live, test := strings.HasPrefix(pk, "pk_live_"), strings.HasPrefix(pk, "pk_test_")
+	switch {
+	case !live && !test:
+		return "", &vpos.ConfigError{Msg: "Stripe yayınlanabilir anahtarı pk_test_ ya da pk_live_ ile başlamalı"}
+	case live && env.Environment == vpos.EnvTest, test && env.Environment != vpos.EnvTest:
+		return "", &vpos.ConfigError{Msg: "Stripe yayınlanabilir anahtarı hesabın ortamıyla (test/canlı) uyuşmuyor"}
+	}
+	return pk, nil
+}
+
+// WalletConfig Stripe.js Payment Request düğmesi için yayınlanabilir anahtarı ve hesap ülkesini döner.
+// Ödeme sayfasının alan adını Stripe hesabına "payment method domain" olarak kaydeder (Apple Pay için gerekir).
+func (a *Adapter) WalletConfig(ctx context.Context, env *vpos.Env, q vpos.WalletQuery) (*vpos.WalletConfig, error) {
+	pk, err := publishable(env)
+	if err != nil {
+		return nil, err
+	}
+	sk, err := secret(env)
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256([]byte(sk))
+	key := hex.EncodeToString(sum[:8])
+	walletMu.Lock()
+	e, ok := walletCache[key]
+	walletMu.Unlock()
+	if !ok || time.Now().After(e.expires) {
+		m, err := call(ctx, env, "GET", "/v1/account", nil, "")
+		if err != nil {
+			return nil, err
+		}
+		if hasErr(m) {
+			return nil, &vpos.ConfigError{Msg: "Stripe hesap bilgisi okunamadı: " + vpos.JStr(m, "error", "message")}
+		}
+		e = walletEntry{country: strings.ToUpper(vpos.JStr(m, "country")), domains: map[string]bool{}, expires: time.Now().Add(time.Hour)}
+	}
+	if d := strings.ToLower(strings.TrimSpace(q.Domain)); d != "" && !e.domains[d] {
+		if err := registerDomain(ctx, env, d); err == nil {
+			e.domains[d] = true
+		} // kayıt başarısızsa Apple Pay görünmez; Google Pay yine çalışır
+	}
+	walletMu.Lock()
+	walletCache[key] = e
+	walletMu.Unlock()
+	country := e.country
+	if country == "" {
+		country = "US"
+	}
+	return &vpos.WalletConfig{Provider: "stripe", Types: []vpos.WalletType{vpos.WalletGooglePay, vpos.WalletApplePay},
+		Public: map[string]any{"publishableKey": pk, "country": country}}, nil
+}
+
+// registerDomain alan adını Stripe hesabına ödeme yöntemi alan adı olarak kaydeder (zaten kayıtlıysa dokunmaz).
+func registerDomain(ctx context.Context, env *vpos.Env, domain string) error {
+	m, err := call(ctx, env, "GET", "/v1/payment_method_domains?domain_name="+url.QueryEscape(domain), nil, "")
+	if err != nil {
+		return err
+	}
+	if l := vpos.JList(m, "data"); len(l) > 0 {
+		if vpos.JStr(l[0], "enabled") == "false" {
+			_, err = call(ctx, env, "POST", "/v1/payment_method_domains/"+vpos.JStr(l[0], "id"), map[string]string{"enabled": "true"}, "")
+		}
+		return err
+	}
+	m, err = call(ctx, env, "POST", "/v1/payment_method_domains", map[string]string{"domain_name": domain}, "pmd-"+domain)
+	if err == nil && hasErr(m) {
+		err = fmt.Errorf("stripe alan adı kaydı: %s", vpos.JStr(m, "error", "message"))
+	}
+	return err
+}
