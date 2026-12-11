@@ -100,7 +100,7 @@ export async function proxy(req: NextRequest) {
   return respond(passHeaders);
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png).*)"] };
 
 // env dosyasının import edildiğinden emin olmak için (tree-shaking'e karşı)
 void env;

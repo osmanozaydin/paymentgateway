@@ -119,10 +119,17 @@ function Providers({ providers }: { providers: Provider[] | null }) {
                   {p.capabilities.includes("sale3d") ? "3D" : ""}
                   {p.capabilities.includes("preauth") || p.capabilities.includes("preauth3d") ? " · ön prov." : ""}
                   {p.capabilities.includes("pointsSale") ? " · puan" : ""}
+                  {p.capabilities.includes("wallet") ? " · G Pay / Apple Pay" : ""}
                 </span>
               </li>
             ))}
           </ul>
+          {list.some((p) => p.capabilities.includes("wallet")) && (
+            <p className="mt-3 text-[13px] leading-relaxed text-muted">
+              Google Pay ve Apple Pay, bu hesaplar üzerinden ödeme sayfasında sunulur.{" "}
+              <Link href="/docs/cuzdan" className="text-brand underline underline-offset-4">Ayrıntılar</Link>
+            </p>
+          )}
         </div>
       ))}
     </div>

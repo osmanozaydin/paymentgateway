@@ -89,6 +89,8 @@ Toplam **41 sağlayıcı** entegredir. Tablolardaki işlemler: tek çekim/taksit
 | Adyen | `adyen` | 1–12 | Satış, 3D, Ön prov., Kapama, İptal, İade, Google Pay / Apple Pay |
 | Stripe | `stripe` | Tek çekim | Satış, 3D, Ön prov., Kapama, İptal, İade, Sorgu, Google Pay / Apple Pay |
 
+Google Pay ve Apple Pay ayrı bir sağlayıcı değildir; Stripe ya da Adyen hesabı bağlandığında barındırılan ödeme sayfasında ve API'de (`wallet`) sunulur. Bkz. [Google Pay ve Apple Pay](https://paymentgateway.com.tr/docs/cuzdan).
+
 Güncel liste ve ayrıntılı işlem desteği [sağlayıcı matrisinde](https://paymentgateway.com.tr/docs/providers) listelenir.
 
 ## Hızlı kurulum
