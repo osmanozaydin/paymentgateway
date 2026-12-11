@@ -13,6 +13,14 @@ export default function Page() {
       <Code title="Base URL">{`https://api.paymentgateway.com.tr`}</Code>
       <p>Tüm istek ve yanıtlar <code>application/json</code> (UTF-8). Yalnızca HTTPS kabul edilir.</p>
 
+      <h2 id="openapi">OpenAPI şeması</h2>
+      <p>
+        API&apos;nin tamamı OpenAPI 3.1 biçiminde tanımlıdır: <a href="/openapi.yaml">/openapi.yaml</a>. Postman, Insomnia ya da Swagger UI&apos;a içe aktarabilir,
+        <code>openapi-generator</code> gibi araçlarla istediğiniz dilde istemci üretebilirsiniz. Hazır istemciler için <a href="/docs/sdk">SDK&apos;lar</a> sayfasına bakın.
+      </p>
+      <Code title="İstemci üretme">{`npx @openapitools/openapi-generator-cli generate \
+  -i https://paymentgateway.com.tr/openapi.yaml -g go -o ./pgw-client`}</Code>
+
       <h2 id="anahtar">API anahtarları</h2>
       <Code title="Authorization başlığı">{`Authorization: Bearer pgw_test_9f3c...`}</Code>
       <Table

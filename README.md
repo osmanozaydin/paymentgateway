@@ -17,10 +17,12 @@ adresindedir; bu depo aynı kodun tamamıdır.
 | **Tek API** | Satış, 3D Secure, ön provizyon ve kapama, iptal, kısmi/tam iade, işlem sorgu, puan kullanımı. Tutarlar kuruş, yanıtlar aynı biçim. |
 | **Yönlendirme** | Öncelikli kurallar: kartın bankası, en düşük komisyon, son 24 saatin onay oranı, ağırlıklı dağıtım. BIN çözümleme ve komisyon tabloları. |
 | **Failover** | Bağlantı hatasında sıradaki POS denenir. Banka yanıtı belirsizse geçilmez; işlem önce sorgulanır, çifte çekim yapılmaz. |
+| **Akıllı yeniden deneme** | POS kaynaklı geçici redde (kart bankasına ulaşılamadı, sistem hatası…) ödeme bir kez başka POS'ta denenir. Kart kaynaklı redler tekrarlanmaz. |
 | **Risk kuralları** | BIN, IP/CIDR, e-posta, kart kaynağı ve tutara göre engelleme ya da 3D zorunluluğu; kart, IP ve e-posta başına hız sınırı. |
 | **Kart kasası** | AES-256-GCM ile şifreli kart saklama, kayıtlı kartla tekrarlayan tahsilat. |
 | **Ödeme sayfası** | Barındırılan ödeme sayfası, ödeme linkleri, gömülebilir kart formu (JS SDK). Stripe ya da Adyen hesabıyla Google Pay ve Apple Pay. |
 | **SDK ve eklentiler** | Node.js, PHP, Python ve .NET istemcileri; WooCommerce, OpenCart 4, PrestaShop 8 ve Magento 2 eklentileri. |
+| **OpenAPI 3.1** | Tüm API [`apps/site/public/openapi.yaml`](apps/site/public/openapi.yaml) dosyasında tanımlı; istediğiniz dilde istemci üretilebilir. |
 | **Mutabakat** | Sonucu belirsiz işlemler arka planda bankada sorgulanıp kapatılır. HMAC imzalı webhook'lar, yeniden deneme. |
 | **Panel** | Üye işyeri paneli ve yönetim paneli; ekip, roller, TOTP ile iki adımlı doğrulama, denetim kaydı. |
 

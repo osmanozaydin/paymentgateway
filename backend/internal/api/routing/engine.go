@@ -44,7 +44,13 @@ var StepTypes = []string{"issuer_bank", "account", "priority", "lowest_cost", "w
 type Failover struct {
 	Enabled     bool `json:"enabled"`
 	MaxAttempts int  `json:"maxAttempts"`
+	// RetryDeclines: POS/acquirer kaynaklı geçici redde (kart bankasına ulaşılamadı, sistem hatası, işlem bu terminale
+	// kapalı) ödeme bir kez sıradaki POS'ta denenir. Kart kaynaklı kesin redler asla tekrarlanmaz. Boşsa açık sayılır.
+	RetryDeclines *bool `json:"retryDeclines,omitempty"`
 }
+
+// RetriesDeclines geçici redde yeniden denemenin açık olup olmadığını söyler (varsayılan: açık).
+func (f Failover) RetriesDeclines() bool { return f.RetryDeclines == nil || *f.RetryDeclines }
 
 // Rule kayıtlı bir yönlendirme kuralıdır.
 type Rule struct {
@@ -89,6 +95,8 @@ type Decision struct {
 	Candidates []Candidate
 	// MaxAttempts: failover dahil en fazla kaç aday denenecek.
 	MaxAttempts int
+	// RetryDeclines: geçici redde (vpos.DeclineSoft) sıradaki adaya bir kez geçilir.
+	RetryDeclines bool
 }
 
 func (c Conditions) matches(q Query) bool {
@@ -155,7 +163,7 @@ func Select(rules []Rule, runtime []*accounts.Runtime, q Query) Decision {
 		if max > len(cands) {
 			max = len(cands)
 		}
-		return Decision{RuleID: r.ID, RuleName: r.Name, Candidates: cands, MaxAttempts: max}
+		return Decision{RuleID: r.ID, RuleName: r.Name, Candidates: cands, MaxAttempts: max, RetryDeclines: r.Failover.Enabled && r.Failover.RetriesDeclines()}
 	}
 
 	// Varsayılan: öncelik sırası.
@@ -164,7 +172,7 @@ func Select(rules []Rule, runtime []*accounts.Runtime, q Query) Decision {
 	if max > 3 {
 		max = 3
 	}
-	return Decision{RuleName: "(varsayılan)", Candidates: cands, MaxAttempts: max}
+	return Decision{RuleName: "(varsayılan)", Candidates: cands, MaxAttempts: max, RetryDeclines: true}
 }
 
 func runSteps(steps []Step, elig []*accounts.Runtime, q Query) []Candidate {

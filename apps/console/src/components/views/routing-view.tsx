@@ -29,7 +29,7 @@ interface Rule {
   active: boolean;
   conditions: Cond;
   steps: Step[];
-  failover: { enabled: boolean; maxAttempts: number };
+  failover: { enabled: boolean; maxAttempts: number; retryDeclines?: boolean };
 }
 
 const STEP_LABELS: Record<Step["type"], string> = {
@@ -170,7 +170,7 @@ export function RoutingView() {
                   </li>
                 ))}
               </ol>
-              <div className="mt-3 text-xs text-muted">{r.failover.enabled ? `Hata durumunda en fazla ${r.failover.maxAttempts} POS denenir (yalnızca teknik hatalarda; banka reddinde yeniden denenmez).` : "Failover kapalı: yalnızca ilk POS denenir."}</div>
+              <div className="mt-3 text-xs text-muted">{r.failover.enabled ? `Hata durumunda en fazla ${r.failover.maxAttempts} POS denenir.${r.failover.retryDeclines !== false ? " POS kaynaklı geçici redde bir kez sıradaki POS denenir; kart kaynaklı redler tekrarlanmaz." : " Banka reddinde yeniden denenmez."}` : "Failover kapalı: yalnızca ilk POS denenir."}</div>
             </Card>
           ))}
           {rules.data && rules.data.data.length > 0 && (
@@ -378,9 +378,22 @@ function RuleModal({ rule, preset, accounts, issuerOptions, onClose, onSaved }: 
           <Switch checked={fo.enabled} onChange={(v) => setFo({ ...fo, enabled: v })} label="Failover: teknik hata olursa sıradaki POS'u dene" />
           {fo.enabled && (
             <div className="mt-3 w-48">
-              <Field label="En fazla deneme" hint="Banka reddinde yeniden denenmez">
+              <Field label="En fazla deneme">
                 <Input type="number" min={1} max={10} value={fo.maxAttempts} onChange={(e) => setFo({ ...fo, maxAttempts: Number(e.target.value) })} />
               </Field>
+            </div>
+          )}
+          {fo.enabled && (
+            <div className="mt-4">
+              <Switch
+                checked={fo.retryDeclines !== false}
+                onChange={(v) => setFo({ ...fo, retryDeclines: v })}
+                label="Akıllı yeniden deneme: POS kaynaklı geçici redde sıradaki POS'u bir kez dene"
+              />
+              <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                Kart bankasına ulaşılamadı, sistem hatası ya da işlem bu terminale kapalı gibi redlerde uygulanır. Yetersiz bakiye, çalıntı kart, hatalı CVV gibi
+                kart kaynaklı redler kart ağı kuralları gereği asla tekrarlanmaz. 3D Secure doğrulamasından sonra gelen redlerde uygulanmaz.
+              </p>
             </div>
           )}
         </div>

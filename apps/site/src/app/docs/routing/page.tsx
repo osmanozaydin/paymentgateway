@@ -14,7 +14,7 @@ export default function Page() {
         <li>Kart <b>BIN</b> tablosundan çözülür: çıkaran banka, marka, kart türü (kredi/borç/ön ödemeli), yerli/yabancı.</li>
         <li>İşlemi yapabilecek <b>aday hesaplar</b> belirlenir: yetenek (3D, ön provizyon…), para birimi, 3D politikası, tutar limitleri ve <b>komisyon tablosu</b> uygun olmalı.</li>
         <li>Kurallar <b>öncelik sırasıyla</b> denenir; koşulları ödemeye uyan ilk kural seçilir. Uyan kural yoksa varsayılan sıralama kullanılır.</li>
-        <li>Kuralın <b>adımları</b> aday listesini üretir; teknik hata olursa sıradaki adaya geçilir (failover).</li>
+        <li>Kuralın <b>adımları</b> aday listesini üretir; teknik hata ya da POS kaynaklı geçici redde sıradaki adaya geçilir (failover, <a href="#akilli-yeniden-deneme">akıllı yeniden deneme</a>).</li>
       </ol>
 
       <h2 id="kosullar">Kural koşulları</h2>
@@ -60,7 +60,7 @@ export default function Page() {
   "active": true,
   "conditions": { "origins": ["domestic"], "cardTypes": ["credit"] },
   "steps": [ { "type": "issuer_bank" }, { "type": "lowest_cost" } ],
-  "failover": { "enabled": true, "maxAttempts": 3 }
+  "failover": { "enabled": true, "maxAttempts": 3, "retryDeclines": true }
 }`}</Code>
 
       <h2 id="failover">Failover kuralları</h2>
@@ -68,13 +68,37 @@ export default function Page() {
       <Table
         head={["Durum", "Sonraki adaya geçilir mi?"]}
         rows={[
-          ["Banka reddi (yetersiz bakiye, kart kısıtı…)", <b key="1">Hayır</b>],
+          ["Kart kaynaklı red (yetersiz bakiye, çalıntı/kayıp kart, süresi geçmiş kart, hatalı CVV…)", <b key="1">Hayır</b>],
+          [<>POS kaynaklı geçici red (kart bankasına ulaşılamadı, sistem hatası, işlem bu terminale kapalı)</>, <>Evet, <b key="3">bir kez</b> — <a href="#akilli-yeniden-deneme">akıllı yeniden deneme</a></>],
           ["Yapılandırma hatası (yanlış kimlik bilgisi)", "Evet"],
           ["Bağlantı kurulamadı — istek bankaya hiç ulaşmadı", "Evet"],
           ["3D başlatılamadı (henüz para hareketi yok)", "Evet"],
           [<>İstek bankaya gitmiş olabilir ama yanıt gelmedi (zaman aşımı)</>, <><b key="2">Hayır</b> — önce bankada sorgulanır; bulunursa onaylanır, bulunamazsa reddedilir, belirsizse mutabakata bırakılır.</>],
         ]}
       />
+
+      <h2 id="akilli-yeniden-deneme">Akıllı yeniden deneme</h2>
+      <p>
+        Bazı redler kartla ilgili değildir: istek, kartı taşıyan bankanın (acquirer) sisteminde ya da kart bankasına giden yolda takılır. Böyle bir redde para
+        çekilmemiştir ve aynı ödeme başka bir bankanın POS&apos;unda onaylanabilir. PaymentGateway red yanıtını bankanın yanıt koduna ve mesajına göre
+        sınıflandırır:
+      </p>
+      <Table
+        head={["Sınıf", "Örnek kodlar", "Davranış"]}
+        rows={[
+          ["Geçici (POS / ağ kaynaklı)", <code key="s">91, 92, 96, 06, 19, 58, 68, 90</code>, "Sıradaki POS bir kez denenir"],
+          ["Kesin (kart / kart bankası kararı)", <code key="h">05, 14, 41, 43, 51, 54, 55, 57, 61, 62, 65, N7…</code>, "Yeniden denenmez"],
+          ["Belirsiz (kod tanınmadı)", "—", "Yeniden denenmez"],
+        ]}
+      />
+      <ul>
+        <li>Bir ödemede en fazla <b>bir</b> yeniden deneme yapılır ve <code>maxAttempts</code> sınırı aşılmaz. Visa ve Mastercard&apos;ın tekrar deneme kuralları kesin redlerin tekrarlanmasını yasakladığı için yalnızca geçici redler denenir.</li>
+        <li>Mesajda kart kaynaklı açık bir işaret varsa (ör. &quot;yetersiz bakiye&quot;) kod ne olursa olsun kesin red sayılır.</li>
+        <li>Stripe (<code>issuer_not_available</code>, <code>processing_error</code>, <code>try_again_later</code>) ve Adyen (<code>refusalReasonCode</code> 4, 9) için kendi kodları kullanılır.</li>
+        <li>3D Secure doğrulamasından sonra gelen redlerde uygulanmaz: müşteri doğrulamayı o bankada tamamlamıştır.</li>
+        <li>Yedek POS da sonuç vermezse ödeme ilk redle (<code>declined</code>) sonuçlanır. Her iki deneme de ödemenin <code>attempts</code> listesinde görünür.</li>
+        <li>Kural bazında kapatılabilir: <code>{`"failover": { "retryDeclines": false }`}</code> ya da panelde kural düzenleyicideki <b>Akıllı yeniden deneme</b> anahtarı. Kural yoksa açıktır; ödeme isteğinde <code>accountId</code> verilmişse uygulanmaz.</li>
+      </ul>
 
       <h2 id="komisyon">Komisyon tabloları</h2>
       <p>Her POS hesabının kendi tablosu vardır: <b>kart türü × yerli/yabancı × taksit (1–12)</b> için yüzde oranı. Boş hücre &quot;bu kombinasyon kapalı&quot; demektir; motor o hesabı o ödeme için aday saymaz ve ödeme sayfası o taksiti sunmaz.</p>

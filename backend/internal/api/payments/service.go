@@ -512,12 +512,18 @@ func (s *Service) Create(ctx context.Context, act Actor, in CreateInput) (*Resul
 	card := vpos.Card{Number: in.Card.Number, ExpMonth: in.Card.ExpMonth, ExpYear: in.Card.ExpYear, CVV: in.Card.CVV, Holder: in.Card.Holder}
 	seq, _ := s.repo.NextSeq(ctx, p.ID)
 	var last *attemptOutcome
+	var declined *softDecline
+	declineRetries := 0
 	for i, cand := range decision.Candidates {
 		if i >= decision.MaxAttempts {
 			break
 		}
-		out := s.tryCandidate(ctx, p, cand, card, in, custIP, secure, seq+i)
+		retryDecline := decision.RetryDeclines && declineRetries < maxDeclineRetries && i+1 < decision.MaxAttempts && i+1 < len(decision.Candidates)
+		out := s.tryCandidate(ctx, p, cand, card, in, custIP, secure, seq+i, retryDecline)
 		last = out
+		if out.softDecline != nil {
+			declined, declineRetries = out.softDecline, declineRetries+1
+		}
 		switch out.action {
 		case actDone: // sonuç kesinleşti (onay/red) ya da 3D adımına geçildi
 			return &Result{Payment: p, NextAction: out.next}, nil
@@ -527,7 +533,12 @@ func (s *Service) Create(ctx context.Context, act Actor, in CreateInput) (*Resul
 			return &Result{Payment: p}, nil
 		}
 	}
-	// Tüm adaylar tükendi
+	// Tüm adaylar tükendi. Geçici red sonrası denenen POS da sonuç vermediyse ödeme o redle sonuçlanır (para çekilmedi).
+	if declined != nil {
+		s.bindProvider(p, declined.rt, declined.orderID)
+		s.finalizeDeclined(ctx, p, declined.res)
+		return &Result{Payment: p}, nil
+	}
 	kind, code, msg := "failed", "ALL_PROVIDERS_FAILED", "Hiçbir sanal POS işlemi tamamlayamadı"
 	if last != nil && last.res != nil {
 		kind, code, msg = string(last.res.ErrorKind), last.res.Code, last.res.Message
@@ -571,7 +582,18 @@ type attemptOutcome struct {
 	action action
 	res    *vpos.TxResult
 	next   *NextAction
+	// softDecline: geçici red nedeniyle sıradaki adaya geçildi; adaylar biterse ödeme bu redle sonuçlandırılır.
+	softDecline *softDecline
 }
+
+type softDecline struct {
+	rt      *accounts.Runtime
+	orderID string
+	res     *vpos.TxResult
+}
+
+// maxDeclineRetries bir ödemede geçici red sonrası en fazla kaç kez başka POS denenir (kart ağı kuralları gereği düşük tutulur).
+const maxDeclineRetries = 1
 
 func (s *Service) env(rt *accounts.Runtime) *vpos.Env {
 	return &vpos.Env{ProviderCode: rt.Def.Code, Creds: rt.Creds, Environment: vpos.Environment(rt.Account.Environment), HTTP: s.http}
@@ -589,7 +611,7 @@ func (s *Service) record(ctx context.Context, p *Payment, seq int, op string, rt
 }
 
 // tryCandidate tek bir aday POS'u dener ve sonucu değerlendirir.
-func (s *Service) tryCandidate(ctx context.Context, p *Payment, cand routing.Candidate, card vpos.Card, in CreateInput, custIP string, secure bool, seq int) *attemptOutcome {
+func (s *Service) tryCandidate(ctx context.Context, p *Payment, cand routing.Candidate, card vpos.Card, in CreateInput, custIP string, secure bool, seq int, retryDecline bool) *attemptOutcome {
 	rt := cand.Account
 	prov, ok := vpos.Lookup(rt.Def.Code)
 	if !ok {
@@ -673,16 +695,20 @@ func (s *Service) tryCandidate(ctx context.Context, p *Payment, cand routing.Can
 	}
 	res := seller.Sale(cctx, env, &req)
 	s.record(ctx, p, seq, "sale", rt, orderID, res.Status, res, started)
-	return s.handleResult(ctx, p, rt, orderID, res, seq)
+	return s.handleResult(ctx, p, rt, orderID, res, seq, retryDecline)
 }
 
 // handleResult sağlayıcı sonucunu ödeme durumuna işler ve failover kararını verir.
-func (s *Service) handleResult(ctx context.Context, p *Payment, rt *accounts.Runtime, orderID string, res *vpos.TxResult, seq int) *attemptOutcome {
+func (s *Service) handleResult(ctx context.Context, p *Payment, rt *accounts.Runtime, orderID string, res *vpos.TxResult, seq int, retryDecline bool) *attemptOutcome {
 	switch {
 	case res.Approved():
 		s.bindProvider(p, rt, orderID)
 		s.finalizeApproved(ctx, p, rt, res)
 		return &attemptOutcome{action: actDone, res: res}
+	case res.Status == vpos.StatusDeclined && retryDecline && vpos.ClassifyDecline(rt.Def.Code, res.Code, res.Message) == vpos.DeclineSoft:
+		// POS/acquirer kaynaklı geçici red: para çekilmedi; aynı ödeme sıradaki POS'ta bir kez denenir.
+		s.log.Info("geçici red, sıradaki POS deneniyor", "payment", p.ID, "provider", rt.Def.Code, "code", res.Code)
+		return &attemptOutcome{action: actNext, res: res, softDecline: &softDecline{rt: rt, orderID: orderID, res: res}}
 	case res.Status == vpos.StatusDeclined:
 		s.bindProvider(p, rt, orderID)
 		s.finalizeDeclined(ctx, p, res)

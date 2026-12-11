@@ -89,6 +89,8 @@ func (fakeProvider) Sale(_ context.Context, env *vpos.Env, req *vpos.PaymentRequ
 		return vpos.Approved(vpos.TxResult{Code: "00", AuthCode: "AUTH1", RRN: "RRN" + req.OrderID, ProviderTxID: "TX1", Refs: map[string]string{"orderId": req.OrderID}, PointsUsed: pts(req)})
 	case "decline":
 		return vpos.Declined("Yetersiz bakiye", "51", vpos.TxResult{})
+	case "soft_decline":
+		return vpos.Declined("Kart bankasına ulaşılamıyor", "91", vpos.TxResult{})
 	case "connect_fail":
 		return vpos.FromError(&vpos.NetError{Host: "bank", Err: fmt.Errorf("dial tcp: refused"), Sent: false})
 	case "ambiguous_notfound", "ambiguous_unknown", "ambiguous_approved":

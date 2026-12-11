@@ -31,6 +31,10 @@ export default function Page() {
           (ör. <code>npm install ./sdks/node</code>, <code>pip install ./sdks/python</code>).
         </p>
       </Callout>
+      <p>
+        Başka bir dil mi kullanıyorsunuz? API&apos;nin <a href="/openapi.yaml">OpenAPI 3.1 şemasından</a> istemci üretebilir ya da Postman&apos;e içe aktarabilirsiniz
+        (bkz. <a href="/docs/authentication#openapi">Kimlik doğrulama → OpenAPI</a>).
+      </p>
 
       <h2 id="odeme-sayfasi">Ödeme sayfası oluşturma</h2>
       <CodeTabs

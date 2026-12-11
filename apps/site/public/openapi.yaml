@@ -1,0 +1,954 @@
+openapi: 3.1.0
+info:
+  title: PaymentGateway API
+  version: "1.0.0"
+  summary: Türkiye'nin sanal POS'ları için tek API — ödeme, 3D Secure, iade, kart saklama, tekrarlayan ödeme.
+  description: |
+    Tutarlar **kuruş** (para biriminin en küçük birimi) cinsindendir: 125000 = 1.250,00 TL.
+
+    **Kimlik doğrulama:** `Authorization: Bearer <API anahtarı>`. Anahtarın modu (`pgw_test_…` / `pgw_live_…`) işlemin
+    test mi canlı mı olacağını belirler.
+
+    **Idempotency:** ödeme oluştururken `Idempotency-Key` başlığı gönderin; aynı anahtarla tekrarlanan istek yeni ödeme
+    yaratmaz, ilk ödemeyi döndürür.
+
+    **Hatalar:** her hata `{"error": {"code", "message", "details", "request_id"}}` biçimindedir.
+
+    **Webhook'lar:** olaylar `X-Pgw-Signature: t=<unix>,v1=<hex>` başlığıyla imzalanır;
+    v1 = HMAC-SHA256(sır, "<t>.<ham gövde>"). Bkz. https://paymentgateway.com.tr/docs/webhooks
+  contact:
+    name: PaymentGateway
+    url: https://paymentgateway.com.tr/docs
+  license:
+    name: AGPL-3.0
+    url: https://github.com/osmanozaydin/paymentgateway/blob/main/LICENSE
+servers:
+  - url: https://api.paymentgateway.com.tr
+    description: Bulut
+  - url: http://localhost:8080
+    description: Kendi sunucunuz (yerel)
+security:
+  - apiKey: []
+tags:
+  - name: Payments
+    description: Ödeme oluşturma ve sonrası işlemler
+  - name: Checkout
+    description: Barındırılan ödeme sayfası oturumları
+  - name: Cards
+    description: Kart kasası (kayıtlı kartlar)
+  - name: Recurring
+    description: Tekrarlayan ödeme planları
+  - name: BINs
+    description: Kart BIN bilgisi
+
+paths:
+  /v1/payments:
+    post:
+      tags: [Payments]
+      operationId: createPayment
+      summary: Ödeme oluştur
+      description: |
+        Kartla (`card`), kayıtlı kartla (`cardId`), Google Pay / Apple Pay jetonuyla (`wallet`) ya da sigorta
+        tahsilatıyla (`insurance`) ödeme başlatır. 3D Secure açıksa (varsayılan) `status: requires_action` ve
+        `nextAction` döner: müşteriyi oraya yönlendirin.
+
+        Yönlendirme kuralları hangi POS'un deneneceğini belirler. Bağlantı hatasında ve POS kaynaklı geçici redlerde
+        (ör. kart bankasına ulaşılamadı) sıradaki POS denenir; kart kaynaklı redler tekrarlanmaz.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PaymentCreate" }
+            examples:
+              secure:
+                summary: 3D Secure ile satış
+                value:
+                  amount: 125000
+                  currency: TRY
+                  installment: 3
+                  card: { number: "4355084355084358", expMonth: "12", expYear: "2030", cvv: "000", holder: "ALI VELI" }
+                  merchantOrderId: "1042"
+                  returnUrl: https://magaza.example/odeme/sonuc
+              wallet:
+                summary: Google Pay
+                value:
+                  amount: 125000
+                  currency: TRY
+                  accountId: acc_01J0000000000000000000000
+                  wallet: { type: google_pay, token: pm_1Q0000000000 }
+      responses:
+        "201":
+          description: Ödeme oluşturuldu (onaylandı, 3D bekliyor ya da sonuç doğrulanıyor)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "402":
+          description: Ödeme reddedildi ya da başarısız. Gövde yine ödemedir; `error` alanı nedeni taşır.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+    get:
+      tags: [Payments]
+      operationId: listPayments
+      summary: Ödemeleri listele
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/PaymentStatus" } }
+        - { name: q, in: query, description: Ödeme kimliği, sipariş no ya da kartın son 4 hanesi, schema: { type: string } }
+        - { name: provider, in: query, schema: { type: string } }
+        - { name: issuer, in: query, schema: { type: string } }
+        - { name: from, in: query, description: "RFC 3339 ya da YYYY-MM-DD", schema: { type: string } }
+        - { name: to, in: query, description: "RFC 3339 ya da YYYY-MM-DD (gün dahil)", schema: { type: string } }
+        - { name: minAmount, in: query, schema: { type: integer, format: int64 } }
+        - { name: maxAmount, in: query, schema: { type: integer, format: int64 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Ödeme listesi
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, total]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Payment" } }
+                  total: { type: integer }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/payments/{id}:
+    get:
+      tags: [Payments]
+      operationId: getPayment
+      summary: Ödeme ayrıntısı
+      description: Denemeleri (`attempts`) ve sonrası işlemleri (`transactions`) de içerir.
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      responses:
+        "200":
+          description: Ödeme
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/payments/{id}/capture:
+    post:
+      tags: [Payments]
+      operationId: capturePayment
+      summary: Ön provizyonu kapat (tahsil et)
+      description: "`amount` verilmezse tamamı kapatılır; daha düşük bir tutarla kısmi kapama yapılabilir."
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      requestBody: { $ref: "#/components/requestBodies/OptionalAmount" }
+      responses:
+        "200": { $ref: "#/components/responses/OperationResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ProviderRejected" }
+
+  /v1/payments/{id}/cancel:
+    post:
+      tags: [Payments]
+      operationId: cancelPayment
+      summary: İptal et (gün sonundan önce)
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      responses:
+        "200": { $ref: "#/components/responses/OperationResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ProviderRejected" }
+
+  /v1/payments/{id}/refund:
+    post:
+      tags: [Payments]
+      operationId: refundPayment
+      summary: İade et
+      description: "`amount` verilmezse kalan tutarın tamamı iade edilir."
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      requestBody: { $ref: "#/components/requestBodies/OptionalAmount" }
+      responses:
+        "200": { $ref: "#/components/responses/OperationResult" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ProviderRejected" }
+
+  /v1/payments/{id}/query:
+    post:
+      tags: [Payments]
+      operationId: queryPayment
+      summary: Bankadan güncel durumu sorgula
+      parameters: [{ $ref: "#/components/parameters/PaymentId" }]
+      responses:
+        "200":
+          description: Ödeme ve bankanın gördüğü durum
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [payment, bank]
+                properties:
+                  payment: { $ref: "#/components/schemas/Payment" }
+                  bank: { $ref: "#/components/schemas/BankQuery" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/payments/points/inquiry:
+    post:
+      tags: [Payments]
+      operationId: pointsInquiry
+      summary: Kart puanı sorgula
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [card]
+              properties:
+                card: { $ref: "#/components/schemas/CardInput" }
+                currency: { type: string, default: TRY }
+                accountId: { type: string, description: Sorgunun yapılacağı hesap; verilmezse kartın bankasına uygun hesap seçilir }
+      responses:
+        "200":
+          description: Puan bakiyesi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PointsInquiry" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /v1/checkout/sessions:
+    post:
+      tags: [Checkout]
+      operationId: createCheckoutSession
+      summary: Ödeme sayfası oturumu oluştur
+      description: Yanıttaki `url` adresine müşteriyi yönlendirin. Kart bilgisi sunucunuza hiç uğramaz.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckoutSessionCreate" }
+      responses:
+        "201":
+          description: Oturum oluşturuldu
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckoutSession" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /v1/checkout/sessions/{id}:
+    get:
+      tags: [Checkout]
+      operationId: getCheckoutSession
+      summary: Oturum ayrıntısı
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Oturum
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckoutSession" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/cards:
+    post:
+      tags: [Cards]
+      operationId: saveCard
+      summary: Kartı kasaya kaydet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [card, customerRef]
+              properties:
+                card: { $ref: "#/components/schemas/CardInput" }
+                customerRef: { type: string, maxLength: 128, description: Sizin sisteminizdeki müşteri kimliği }
+      responses:
+        "201":
+          description: Kayıtlı kart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoredCard" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    get:
+      tags: [Cards]
+      operationId: listCards
+      summary: Kayıtlı kartları listele
+      parameters:
+        - { name: customerRef, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        "200":
+          description: Kartlar
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/StoredCard" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/cards/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, examples: [card_01J0000000000000000000000] } }
+    get:
+      tags: [Cards]
+      operationId: getCard
+      summary: Kayıtlı kart
+      responses:
+        "200":
+          description: Kart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StoredCard" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Cards]
+      operationId: deleteCard
+      summary: Kayıtlı kartı sil
+      description: Kart kalıcı olarak kullanılamaz hale gelir; bu kartla çalışan tekrarlayan planlar durur.
+      responses:
+        "204":
+          description: Silindi
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /v1/recurring:
+    post:
+      tags: [Recurring]
+      operationId: createRecurring
+      summary: Tekrarlayan ödeme planı oluştur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RecurringCreate" }
+      responses:
+        "201":
+          description: Plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringPlan" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+    get:
+      tags: [Recurring]
+      operationId: listRecurring
+      summary: Planları listele
+      parameters:
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/RecurringStatus" } }
+        - { name: customerRef, in: query, schema: { type: string } }
+        - { name: cardId, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Planlar
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/RecurringPlan" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /v1/recurring/{id}:
+    parameters: [{ $ref: "#/components/parameters/PlanId" }]
+    get:
+      tags: [Recurring]
+      operationId: getRecurring
+      summary: Plan ayrıntısı
+      responses:
+        "200":
+          description: Plan (kart ve son denemelerle)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringPlan" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Recurring]
+      operationId: updateRecurring
+      summary: Planı güncelle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount: { type: integer, format: int64, minimum: 1 }
+                description: { type: string }
+                cardId: { type: string }
+                maxRuns: { type: integer, minimum: 1 }
+                metadata: { $ref: "#/components/schemas/Metadata" }
+      responses:
+        "200":
+          description: Plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringPlan" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+
+  /v1/recurring/{id}/pause:
+    post:
+      tags: [Recurring]
+      operationId: pauseRecurring
+      summary: Planı duraklat
+      parameters: [{ $ref: "#/components/parameters/PlanId" }]
+      responses:
+        "200":
+          description: Plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringPlan" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/recurring/{id}/resume:
+    post:
+      tags: [Recurring]
+      operationId: resumeRecurring
+      summary: Planı sürdür
+      description: Gecikmiş (past_due) bir plan hemen yeniden denenir.
+      parameters: [{ $ref: "#/components/parameters/PlanId" }]
+      responses:
+        "200":
+          description: Plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringPlan" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/recurring/{id}/cancel:
+    post:
+      tags: [Recurring]
+      operationId: cancelRecurring
+      summary: Planı iptal et
+      parameters: [{ $ref: "#/components/parameters/PlanId" }]
+      responses:
+        "200":
+          description: Plan
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecurringPlan" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /v1/bins/{bin}:
+    get:
+      tags: [BINs]
+      operationId: getBin
+      summary: BIN bilgisi
+      description: Kartın ilk 6–8 hanesinden banka, kart türü, program ve yurt içi/dışı bilgisi.
+      parameters:
+        - { name: bin, in: path, required: true, schema: { type: string, pattern: "^[0-9]{6,8}$" } }
+      responses:
+        "200":
+          description: BIN bilgisi
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BinInfo" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+webhooks:
+  paymentEvent:
+    post:
+      summary: Ödeme ve tekrarlayan ödeme olayları
+      description: |
+        Panelde tanımladığınız uç noktaya gönderilir. Gövdeyi ham haliyle `X-Pgw-Signature` ile doğrulayın.
+        2xx dışındaki yanıtlarda artan aralıklarla (30 sn – 24 sa) yeniden denenir.
+      parameters:
+        - { name: X-Pgw-Signature, in: header, required: true, schema: { type: string, examples: ["t=1700000000,v1=5f2b…"] } }
+        - { name: X-Pgw-Event, in: header, required: true, schema: { $ref: "#/components/schemas/EventType" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WebhookEvent" }
+      responses:
+        "200": { description: Alındı }
+
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: "Panel → Geliştirici → API anahtarları. `pgw_test_…` ya da `pgw_live_…`."
+
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Aynı anahtarla gelen ikinci istek yeni ödeme yaratmaz, ilk ödemeyi döndürür. Sipariş numaranızı kullanmanız önerilir.
+      schema: { type: string, maxLength: 128 }
+    PaymentId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, examples: [pay_01J0000000000000000000000] }
+    PlanId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, examples: [rec_01J0000000000000000000000] }
+
+  requestBodies:
+    OptionalAmount:
+      required: false
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              amount: { type: integer, format: int64, minimum: 1, description: Kuruş; verilmezse tamamı }
+
+  responses:
+    OperationResult:
+      description: İşlem onaylandı
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [payment, transaction]
+            properties:
+              payment: { $ref: "#/components/schemas/Payment" }
+              transaction: { $ref: "#/components/schemas/Transaction" }
+    ProviderRejected:
+      description: "Banka işlemi reddetti (`error.code`: `provider_declined`, `provider_error`...). `details` ödeme ve işlem kaydını taşır."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    BadRequest:
+      description: Geçersiz JSON
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Unauthorized:
+      description: API anahtarı yok ya da geçersiz
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    NotFound:
+      description: Kayıt bulunamadı
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    Conflict:
+      description: Kaydın durumu bu işleme uygun değil
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+    ValidationFailed:
+      description: "Doğrulama hatası (`error.code`: `validation_failed`); `details` alan → mesaj eşlemesidir."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+          example:
+            error:
+              code: validation_failed
+              message: İstek doğrulanamadı
+              details: { amount: "0'dan büyük olmalı" }
+              request_id: req_01J0000000000000000000000
+    RateLimited:
+      description: Çok fazla istek ya da risk kuralı hız sınırı
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  schemas:
+    Amount:
+      type: integer
+      format: int64
+      minimum: 1
+      description: Kuruş (en küçük birim)
+    Currency:
+      type: string
+      enum: [TRY, USD, EUR, GBP]
+      default: TRY
+    Metadata:
+      type: object
+      additionalProperties: true
+      description: Serbest anahtar-değer; ödemeye ve webhook'lara taşınır.
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, examples: [validation_failed, not_found, unauthorized, provider_declined] }
+            message: { type: string }
+            details: { description: Alan bazlı hatalar ya da ek bilgi }
+            request_id: { type: string }
+
+    CardInput:
+      type: object
+      required: [number, expMonth, expYear, cvv, holder]
+      properties:
+        number: { type: string, pattern: "^[0-9 ]{12,23}$" }
+        expMonth: { type: string, examples: ["12"] }
+        expYear: { type: string, examples: ["2030", "30"] }
+        cvv: { type: string, pattern: "^[0-9]{3,4}$" }
+        holder: { type: string, maxLength: 64 }
+    Customer:
+      type: object
+      properties:
+        name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        ip: { type: string, description: Müşterinin IP adresi (risk kuralları ve banka için) }
+
+    PaymentCreate:
+      type: object
+      required: [amount]
+      properties:
+        amount: { $ref: "#/components/schemas/Amount" }
+        currency: { $ref: "#/components/schemas/Currency" }
+        installment: { type: integer, minimum: 1, maximum: 12, default: 1 }
+        kind: { type: string, enum: [sale, preauth], default: sale, description: "`preauth` ön provizyondur; sonra capture ile kapatılır." }
+        secure: { type: boolean, default: true, description: 3D Secure }
+        card: { $ref: "#/components/schemas/CardInput" }
+        cardId: { type: string, description: Kayıtlı kartla öde (card yerine) }
+        saveCard: { type: boolean, description: Onaylanırsa kartı customerRef için kaydet }
+        customerRef: { type: string, description: saveCard ve recurring için zorunlu }
+        recurring: { type: boolean, description: Kayıtlı kartla, 3D'siz, üye işyeri başlatımlı tahsilat }
+        points: { type: object, properties: { amount: { $ref: "#/components/schemas/Amount" } }, description: Kart puanı kullanımı }
+        insurance:
+          type: object
+          description: Sigorta tahsilatı — kartın ilk 8 / son 4 hanesi ve kart sahibinin kimlik numarası (card yerine).
+          required: [cardFirst8, cardLast4, identityNumber]
+          properties:
+            cardFirst8: { type: string, pattern: "^[0-9]{8}$" }
+            cardLast4: { type: string, pattern: "^[0-9]{4}$" }
+            identityNumber: { type: string, pattern: "^[0-9]{10,11}$", description: TCKN / YKN (11) ya da VKN (10) }
+        wallet:
+          type: object
+          description: Google Pay / Apple Pay jetonu (card yerine). accountId zorunludur; tek çekimdir.
+          required: [type, token]
+          properties:
+            type: { type: string, enum: [google_pay, apple_pay] }
+            token: { type: string, maxLength: 20000, description: "Stripe: pm_… / tok_…; Adyen: googlePayToken / applePayToken" }
+        accountId: { type: string, description: Yönlendirmeyi atlayıp bu hesabı kullan }
+        merchantOrderId: { type: string, maxLength: 64 }
+        description: { type: string, maxLength: 255 }
+        customer: { $ref: "#/components/schemas/Customer" }
+        returnUrl: { type: string, format: uri, description: 3D sonrası müşterinin döneceği adres (https) }
+        metadata: { $ref: "#/components/schemas/Metadata" }
+
+    PaymentStatus:
+      type: string
+      enum: [requires_action, pending, authorized, captured, partially_refunded, refunded, cancelled, declined, failed]
+      description: |
+        - `requires_action`: müşteri 3D doğrulamasına yönlendirilmeli (`nextAction`)
+        - `pending`: sonuç bankadan doğrulanıyor (webhook ile kesinleşir)
+        - `authorized`: ön provizyon alındı, kapama bekliyor
+        - `captured`: tahsil edildi
+        - `declined`: banka reddetti · `failed`: teknik nedenle tamamlanamadı
+
+    NextAction:
+      type: object
+      required: [type, kind]
+      properties:
+        type: { type: string, enum: [three_ds] }
+        kind: { type: string, enum: [form, redirect, html] }
+        method: { type: string, examples: [POST] }
+        action: { type: string, format: uri, description: "kind=form: formun gönderileceği adres" }
+        fields: { type: object, additionalProperties: { type: string }, description: "kind=form: gizli alanlar" }
+        url: { type: string, format: uri, description: "kind=redirect: müşterinin yönlendirileceği adres" }
+        html: { type: string }
+
+    Payment:
+      type: object
+      required: [id, object, mode, status, kind, amount, currency, installment, capturedAmount, refundedAmount, secure, createdAt]
+      properties:
+        id: { type: string, examples: [pay_01J0000000000000000000000] }
+        object: { const: payment }
+        mode: { type: string, enum: [test, live] }
+        status: { $ref: "#/components/schemas/PaymentStatus" }
+        kind: { type: string, enum: [sale, preauth] }
+        amount: { $ref: "#/components/schemas/Amount" }
+        currency: { type: string }
+        installment: { type: integer }
+        capturedAmount: { type: integer, format: int64 }
+        refundedAmount: { type: integer, format: int64 }
+        secure: { type: boolean }
+        merchantOrderId: { type: string }
+        description: { type: string }
+        provider:
+          type: object
+          properties:
+            code: { type: string, examples: [garanti, stripe] }
+            accountId: { type: string }
+        authCode: { type: string }
+        rrn: { type: string }
+        card:
+          type: object
+          properties:
+            bin: { type: string }
+            last4: { type: string }
+            brand: { type: string }
+            type: { type: string, enum: [credit, debit, prepaid] }
+            family: { type: string }
+            issuer: { type: string }
+            origin: { type: string, enum: [domestic, foreign] }
+        cardId: { type: string }
+        wallet: { type: string, enum: [google_pay, apple_pay] }
+        commission:
+          type: object
+          properties:
+            rate: { type: number }
+            amount: { type: integer, format: int64 }
+            net: { type: integer, format: int64 }
+        pointsUsed: { type: integer, format: int64 }
+        error:
+          type: object
+          properties:
+            kind: { type: string, enum: [declined, technical, config, 3ds_failed, unsupported, invalid_request, no_route, risk, unknown_outcome, failed] }
+            code: { type: string, description: Bankanın yanıt kodu }
+            message: { type: string }
+        customer: { $ref: "#/components/schemas/Customer" }
+        metadata: { $ref: "#/components/schemas/Metadata" }
+        returnUrl: { type: string }
+        nextAction: { $ref: "#/components/schemas/NextAction" }
+        attempts: { type: array, items: { $ref: "#/components/schemas/Attempt" } }
+        transactions: { type: array, items: { $ref: "#/components/schemas/Transaction" } }
+        createdAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+
+    Attempt:
+      type: object
+      description: Bir sağlayıcıya yapılan her çağrı (failover ve yeniden denemeler dahil).
+      properties:
+        seq: { type: integer }
+        op: { type: string, examples: [sale, begin3ds, complete3ds, search] }
+        accountId: { type: string }
+        providerCode: { type: string }
+        providerOrderId: { type: string }
+        status: { type: string, examples: [approved, declined, error, pending] }
+        errorKind: { type: string }
+        code: { type: string }
+        message: { type: string }
+        latencyMs: { type: integer }
+        createdAt: { type: string, format: date-time }
+
+    Transaction:
+      type: object
+      description: Ödeme sonrası işlem (kapama, iptal, iade).
+      properties:
+        id: { type: string }
+        paymentId: { type: string }
+        type: { type: string, enum: [capture, cancel, refund] }
+        amount: { type: integer, format: int64 }
+        status: { type: string, enum: [approved, declined, error] }
+        code: { type: string }
+        message: { type: string }
+        rrn: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    BankQuery:
+      type: object
+      properties:
+        found: { type: boolean }
+        state: { type: string, examples: [approved, declined, cancelled, refunded, unknown] }
+        amount: { type: integer, format: int64 }
+        code: { type: string }
+        message: { type: string }
+        authCode: { type: string }
+        rrn: { type: string }
+
+    PointsInquiry:
+      type: object
+      properties:
+        accountId: { type: string }
+        providerCode: { type: string }
+        ok: { type: boolean }
+        balances:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              value: { type: string }
+              amountMinor: { type: integer, format: int64 }
+        totalAmount: { type: integer, format: int64 }
+        message: { type: string }
+
+    CheckoutSessionCreate:
+      type: object
+      required: [amount]
+      properties:
+        amount: { $ref: "#/components/schemas/Amount" }
+        currency: { $ref: "#/components/schemas/Currency" }
+        merchantOrderId: { type: string, maxLength: 64 }
+        description: { type: string, maxLength: 255 }
+        customer: { $ref: "#/components/schemas/Customer" }
+        metadata: { $ref: "#/components/schemas/Metadata" }
+        returnUrl: { type: string, format: uri }
+        maxInstallment: { type: integer, minimum: 1, maximum: 12, default: 12 }
+        expiresInMinutes: { type: integer, minimum: 5, maximum: 10080, default: 60 }
+        saveCard: { type: boolean }
+        customerRef: { type: string }
+        embed: { type: boolean, description: "JS SDK ile iframe'e gömülecekse true; returnUrl zorunlu olur" }
+
+    CheckoutSession:
+      type: object
+      required: [id, mode, amount, currency, status, expiresAt]
+      properties:
+        id: { type: string, examples: [chk_01J0000000000000000000000] }
+        merchantId: { type: string }
+        mode: { type: string, enum: [test, live] }
+        amount: { type: integer, format: int64 }
+        currency: { type: string }
+        merchantOrderId: { type: string }
+        description: { type: string }
+        customer: { $ref: "#/components/schemas/Customer" }
+        metadata: { $ref: "#/components/schemas/Metadata" }
+        returnUrl: { type: string }
+        maxInstallment: { type: integer }
+        status: { type: string, enum: [open, completed, expired] }
+        paymentId: { type: [string, "null"] }
+        saveCard: { type: boolean }
+        customerRef: { type: string }
+        embed: { type: boolean }
+        expiresAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        url: { type: string, format: uri, description: Müşterinin yönlendirileceği ödeme sayfası }
+
+    StoredCard:
+      type: object
+      required: [id, mode, customerRef, status, bin, last4]
+      properties:
+        id: { type: string, examples: [card_01J0000000000000000000000] }
+        mode: { type: string, enum: [test, live] }
+        customerRef: { type: string }
+        status: { type: string, enum: [active, pending, deleted] }
+        bin: { type: string }
+        last4: { type: string }
+        brand: { type: string }
+        type: { type: string }
+        issuer: { type: string }
+        origin: { type: string }
+        expMonth: { type: string }
+        expYear: { type: string }
+        holder: { type: string }
+        lastUsedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    RecurringStatus:
+      type: string
+      enum: [active, paused, past_due, cancelled, completed]
+
+    RecurringCreate:
+      type: object
+      required: [cardId, amount, interval]
+      properties:
+        cardId: { type: string }
+        amount: { $ref: "#/components/schemas/Amount" }
+        currency: { $ref: "#/components/schemas/Currency" }
+        description: { type: string }
+        interval: { type: string, enum: [day, week, month, year] }
+        intervalCount: { type: integer, minimum: 1, default: 1, description: "ör. 3 + month = üç ayda bir" }
+        startAt: { type: string, format: date-time, description: İlk tahsilat; boşsa hemen }
+        maxRuns: { type: integer, minimum: 1, description: Toplam tahsilat sayısı; boşsa süresiz }
+        maxRetries: { type: integer, minimum: 0, default: 3 }
+        retryHours: { type: integer, minimum: 1, default: 24 }
+        metadata: { $ref: "#/components/schemas/Metadata" }
+
+    RecurringPlan:
+      type: object
+      required: [id, mode, cardId, amount, currency, interval, intervalCount, status]
+      properties:
+        id: { type: string }
+        merchantId: { type: string }
+        mode: { type: string, enum: [test, live] }
+        cardId: { type: string }
+        customerRef: { type: string }
+        amount: { type: integer, format: int64 }
+        currency: { type: string }
+        description: { type: string }
+        interval: { type: string, enum: [day, week, month, year] }
+        intervalCount: { type: integer }
+        startAt: { type: string, format: date-time }
+        nextRunAt: { type: [string, "null"], format: date-time }
+        status: { $ref: "#/components/schemas/RecurringStatus" }
+        runCount: { type: integer }
+        maxRuns: { type: [integer, "null"] }
+        retryCount: { type: integer }
+        maxRetries: { type: integer }
+        retryHours: { type: integer }
+        lastPaymentId: { type: [string, "null"] }
+        lastError: { type: string }
+        metadata: { $ref: "#/components/schemas/Metadata" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        cancelledAt: { type: [string, "null"], format: date-time }
+        card: { $ref: "#/components/schemas/StoredCard" }
+        runs: { type: array, items: { type: object, additionalProperties: true } }
+
+    BinInfo:
+      type: object
+      required: [known]
+      properties:
+        known: { type: boolean }
+        bin: { type: string }
+        brand: { type: string, examples: [visa, mastercard, troy, amex] }
+        type: { type: string, enum: [credit, debit, prepaid] }
+        family: { type: string, examples: [bonus, world, maximum] }
+        issuerKey: { type: string, examples: [garanti, isbank] }
+        issuerName: { type: string }
+        origin: { type: string, enum: [domestic, foreign] }
+        country: { type: string }
+
+    EventType:
+      type: string
+      enum:
+        - payment.requires_action
+        - payment.authorized
+        - payment.captured
+        - payment.failed
+        - payment.cancelled
+        - payment.refunded
+        - recurring.payment_succeeded
+        - recurring.payment_failed
+        - recurring.past_due
+        - recurring.completed
+        - webhook.test
+
+    WebhookEvent:
+      type: object
+      required: [type, mode, data]
+      properties:
+        type: { $ref: "#/components/schemas/EventType" }
+        mode: { type: string, enum: [test, live] }
+        data:
+          description: "payment.* olaylarında ödeme; recurring.* olaylarında plan ve ödeme bilgisi."
+          oneOf:
+            - $ref: "#/components/schemas/Payment"
+            - type: object
+              additionalProperties: true
